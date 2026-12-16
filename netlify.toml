@@ -1,0 +1,7 @@
+[build]
+  # Ne publier que le jeu autonome, sans la page de vidéos destinée aux exports locaux.
+  command = "npm run build && mkdir -p dist && cp public/index.html dist/index.html"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"

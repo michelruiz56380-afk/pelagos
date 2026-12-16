@@ -19,6 +19,10 @@ Ouvre `Pelagos.html` dans un navigateur compatible WebGL 2 ou lance `npm start` 
 
 Pour nager, utilise ZQSD, WASD ou le joystick. Appuie sur F pour suivre un animal, P pour le photographier et V pour filmer. Consulte le [guide de jeu](LISEZ-MOI.txt) pour les commandes complètes et les formats d’export.
 
+## Déploiement sur Netlify
+
+Le site suit la branche `main`. Laisse le répertoire de base à la racine du dépôt. Le fichier [netlify.toml](netlify.toml) lance la compilation et copie le jeu autonome dans `dist/index.html`. Netlify publie uniquement `dist`. La page de téléchargement des vidéos reste réservée aux exports locaux.
+
 ## Architecture
 
 Le script `build.cjs` assemble le jeu, ses polices, ses images et ses sons dans un seul fichier HTML. Il enregistre également une copie dans `public/index.html`. Le code de l’interface se trouve dans `app.js` et `style.css`.

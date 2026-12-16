@@ -7,6 +7,7 @@ node_modules/
 # Assemblage du jeu
 /Pelagos.html
 /public/index.html
+/dist/
 
 # Exports de production
 /Pelagos*.zip
