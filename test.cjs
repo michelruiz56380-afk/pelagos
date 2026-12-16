@@ -6,7 +6,7 @@ p.on('pageerror',m=>console.log('error',m))
 p.on('console',m=>{if(m.type()=='error')console.log(m.text().slice(-300))})
 const shot=async n=>{await p.waitForTimeout(800); await p.screenshot({path:'/tmp/'+n+'.jpg',quality:90,timeout:60000})}
 const click=async n=>p.locator((await p.locator('dialog[open]').count()?'dialog ':'main ')+'[data-a="'+n+'"]').first().click({timeout:75000})
-await p.goto('http://127.0.0.1:3000/')
+await p.goto(process.env.PELAGOS_URL || 'http://127.0.0.1:3000/')
 await shot('home')
 await click('gear');await shot('gear');await click('fins1');await click('close')
 await click('map');await shot('map');await click('close')
@@ -26,6 +26,7 @@ console.log(await p.locator('video').evaluateAll(els=>els.map(e=>[e.videoWidth,e
 await click('book');await click('close')
 for(let i of [1,2]){
   await click('map')
+  await p.locator('[data-at=demos]').click()
   await p.locator('dialog [data-a="go'+i+'"]').first().click()
   await click('dive');await p.waitForSelector('.shutter')
   await p.keyboard.down('z'); await p.waitForTimeout(1000);await p.keyboard.up('z')

@@ -8,9 +8,15 @@ ESSAI EN TROIS MINUTES
 2. Nage avec ZQSD, WASD, les flèches ou le joystick. Espace et Maj servent à monter et descendre. Sur écran tactile, utilise les chevrons. F et le bouton viseur permettent de suivre à nouveau l’animal.
 3. Déclenche avec P ou le bouton blanc. V commence et termine un clip silencieux de 15 secondes maximum. Le téléphone bascule en 9:16. Le bouton 1× change le zoom. Les originaux ne contiennent pas l’interface.
 4. Appuie sur Remonter, puis ouvre le carnet. Clique sur la miniature puis sur Télécharger. Les vidéos sont enregistrées au format MP4 ou WebM selon le navigateur. Les captures restent dans le stockage local du navigateur, sans sauvegarde en ligne. Télécharge les souvenirs à conserver.
-5. Équipe les palmes Carbone pour accélérer et le Dôme Pro pour zoomer jusqu’à 3×. Ouvre la carte et rends visite à la raie manta puis au requin.
+5. Équipe les palmes Carbone pour accélérer et le Dôme Pro pour zoomer jusqu’à 3×. Ouvre Carte du monde, puis Plongées 3D pour rendre visite à la raie manta et au requin.
 
 Les trois décors 3D sont des évocations artistiques. Les valeurs de profondeur, de visibilité et de température sont indicatives dans le jeu. Ce prototype ne constitue pas un outil de préparation de plongée.
+
+ATLAS
+
+Ouvre Carte du monde pour parcourir les 50 sites. Zoome sur les groupes de points ou recherche un pays, une espèce ou un site. Sélectionne « Voir la fiche » pour découvrir le milieu et une idée de photo. Le marque-page ajoute le site aux favoris du carnet. Le bouton de partage copie le lien de la fiche en ligne.
+
+Les repères sont approximatifs. Les illustrations générées par IA évoquent les milieux. L’onglet Priorités indique les dix sites envisagés pour la suite du développement. Trois décors sont jouables dans l’onglet Plongées 3D.
 
 DIFFUSION
 

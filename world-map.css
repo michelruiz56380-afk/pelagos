@@ -1,0 +1,59 @@
+.wm-world {
+  position: relative; width: 100%; height: 100%; overflow: hidden; isolation: isolate;
+  container-type: inline-size; background: #041d30; color: #e6ffff;
+  user-select: none; touch-action: none; cursor: grab; outline: none;
+}
+.wm-world:focus-visible { box-shadow: inset 0 0 0 2px var(--accent) }
+.wm-world:active { cursor: grabbing }
+.wm-world .wm-base { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:-1 }
+.wm-world .wm-dot {
+  position:absolute; display:grid; place-items:center; translate:-50% -50%;
+  width:28px; height:28px; background:transparent; color:#f3fffe;
+  padding:0; border:0; border-radius:50%; transition:none; gap:0;
+}
+.wm-world .wm-dot span {
+  display:grid; place-items:center; width:9px; height:9px; border-radius:50%;
+  background:currentColor; border:1.5px solid #082b40;
+  box-shadow:0 0 0 3px #aee3ff33,0 1px 5px #002237; transition:scale .18s;
+}
+.wm-world .wm-bunch span {
+  background:#0b3a4d; width:24px; height:24px; border:1px solid #a4d4e4cd;
+  font:650 11px Inter,sans-serif; box-shadow:0 0 0 3px #84d9ff27,0 2px 6px #021b2a84;
+}
+.wm-world .wm-chosen,.wm-world .wm-dot:is(:focus-visible,:hover) { color:var(--accent); z-index:1 }
+.wm-world .wm-chosen span,.wm-world .wm-dot:is(:focus-visible,:hover) span {
+  width:13px; height:13px; box-shadow:0 0 0 4px #55f4d04d,0 0 18px #3cfdc4;
+}
+.wm-world .wm-bunch.wm-chosen span,.wm-world .wm-bunch:is(:focus-visible,:hover) span {
+  color:#032436; background:var(--accent); width:25px; height:25px; border-color:#afffea
+}
+.wm-world .wm-dot:is(:focus-visible,:hover) span {scale:1.14}
+.wm-world .wm-tools {
+  display:flex; position:absolute; bottom:12px; left:12px; padding:2px; gap:1px;
+  border:1px solid #ade7ff38; border-radius:11px; background:#051e31ed; cursor:default; z-index:2;
+}
+.wm-world .wm-tools button {
+  width:31px; height:31px; background:transparent; border:0; border-radius:7px; color:#e7fffc; padding:0;
+}
+.wm-world .wm-tools button:disabled {opacity:.33}
+.wm-world .wm-tools button:enabled:hover { background:#63dfd424; color:var(--accent) }
+.wm-world .wm-tip,.wm-world .wm-list {
+  position:absolute; z-index:4; border-radius:10px; padding:7px 10px;
+  max-width:min(245px,92%); border:1px solid #a9d8e542; background:#041b2df7;
+  box-shadow:0 5px 20px #02122077; line-height:1.4; font-size:12px; font-weight:550;
+}
+.wm-world .wm-tip { pointer-events:none }
+.wm-world .wm-list {
+  left:50%; top:50%; translate:-50% -50%; width:260px; max-height:84%; padding:6px;
+  overflow:auto; touch-action:pan-y;
+}
+.wm-world .wm-list button {
+  white-space:normal; text-align:left; justify-content:start; width:100%;
+  padding:10px; font-size:13px; border-radius:6px;
+}
+.wm-world .wm-list button:hover {background:#6cfff315}
+@container(max-width:440px){
+  .wm-world .wm-tools {bottom:7px; left:7px; border-radius:9px}
+  .wm-world .wm-tools button {width:27px; height:27px}
+  .wm-world .wm-bunch span {width:22px; height:22px}
+}

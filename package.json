@@ -11,7 +11,8 @@
   "scripts": {
     "build": "node build.cjs",
     "start": "python -m http.server 3000 --bind 0.0.0.0 --directory public",
-    "test": "node test.cjs"
+    "test": "node test.cjs",
+    "test:atlas": "node test-atlas.cjs"
   },
   "name": "pelagos",
   "private": true

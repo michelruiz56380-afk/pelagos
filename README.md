@@ -4,6 +4,14 @@ Jeu d’exploration sous-marine en 3D pour navigateur. Choisis ton matériel, pl
 
 ![Tortue à Raja Ampat, visuel du menu](assets/0.jpg)
 
+## Atlas des sites
+
+[Ouvrir la carte du monde](https://pelago-diving.netlify.app/#atlas) pour découvrir les 50 fiches, réparties en 7 régions et 10 familles de milieux. La recherche accepte un site, un pays ou une espèce. L’onglet Priorités reprend les dix sites retenus pour le développement. Le marque-page de chaque fiche l’ajoute aux favoris du carnet sur ce navigateur. L’onglet Plongées 3D donne accès aux trois décors jouables.
+
+Le bouton de partage copie un lien vers la fiche, par exemple [Barracuda Point](https://pelago-diving.netlify.app/#atlas/2). Chaque fiche propose une idée de photo. Les illustrations générées par IA évoquent les milieux et peuvent servir à plusieurs fiches.
+
+Le fichier [data/sites.json](data/sites.json) contient la sélection éditoriale. Chaque `id` est stable et sert au partage et aux favoris. Les champs `region` et `family` sont des indices à partir de zéro. Les repères `map` sont approximatifs et impropres à la navigation. Les coordonnées GPS précises, la bathymétrie et les autres données manquantes restent à documenter. Une valeur `null` indique une information absente ou sans objet. Les références générales n’ont pas été vérifiées site par site.
+
 ## Démarrage rapide
 
 Utilise Node.js 22 ou 24 avec npm. Depuis un terminal, exécute les commandes suivantes.
@@ -32,6 +40,8 @@ Le moteur WebGL 2 et les déplacements sont dans ocean.js. Les modèles et anima
 ## Test et fabrication des supports
 
 Les scripts de production ciblent Linux avec Chromium dans /usr/bin/chromium, Playwright pour Node, FFmpeg et Python avec NumPy, Pillow et SciPy. Installer Playwright avec `npm install --no-save playwright`. Les scripts utilisent /tmp pour les rendus intermédiaires. Depuis la racine du projet, serveur de jeu lancé, `npm test` vérifie les trois plongées, le carnet et le téléchargement.
+
+Après compilation, `npm run test:atlas` vérifie les 50 fiches, la carte, les filtres, les favoris et le partage sur ordinateur et en format mobile. Ce test local fonctionne sans serveur. Pour tester une version déployée, définir `PELAGOS_URL` avec l’adresse de la racine du jeu, barre oblique finale comprise.
 
 Pour reproduire les montages, lancer les commandes suivantes dans leur ordre. Le rendu peut prendre plusieurs minutes selon le matériel.
 

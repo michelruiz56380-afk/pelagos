@@ -1,5 +1,6 @@
 import {ico,logo} from './icons'
-import {globe,atlas} from './atlas'
+import {globe} from './atlas'
+import {createCatalogue,favoritesLink,atlasSize} from './catalogue'
 import {makeOcean} from './ocean'
 import {WebGLRenderer} from 'three'
 import bg0 from './assets/0.jpg'
@@ -43,11 +44,13 @@ function toast(s){clearTimeout(toastTimer);$('#toast').textContent=s;$('#toast')
 const btn=(id,icon,label,cls='round',size=21)=>`<button data-a="${id}" class="${cls}" title="${label}" aria-label="${label}">${ico(icon,size)}</button>`
 const close=()=>btn('close','X','Fermer','round close')
 const audio=()=>btn('audio',sound?'Volume2':'VolumeX',sound?'Couper le son':'Activer le son','round sound')
+let disposeMap
 function modal(html,cls=''){
+  disposeMap?.();disposeMap=null
   dialog.className=cls;dialog.innerHTML=html;if(!dialog.open)dialog.showModal()
   if(ocean&&!video)paused=true
 }
-dialog.onclose=()=>{paused=false;dialog.innerHTML=''}
+dialog.onclose=()=>{if(dialog.open)return;disposeMap?.();disposeMap=null;paused=false;dialog.innerHTML=''}
 dialog.onclick=e=>{if(e.target===dialog&&(!e.target.matches(':hover')||e.offsetX<0||e.offsetX>dialog.clientWidth||e.offsetY<0||e.offsetY>dialog.clientHeight))dialog.close()}
 function home(){
   screen='home'
@@ -74,14 +77,13 @@ function select(i){
   $('article').innerHTML=`<div class="hero"><div class="country">${ico('MapPin',20)}${s.country}</div>
    <h1>${s.place}</h1>
    <div class="stats"><span title="Profondeur du site">${ico('WavesArrowDown',23)}${s.depth} m</span><span title="Température de l’eau">${ico('Thermometer')}${s.temp} °C</span><span title="Visibilité">${ico('Eye')}${s.eye} m</span></div>
-   <div class="actions"><button class="primary" data-a="dive">${ico('Mask',26)}Plonger</button><button class="glass" data-a="map">${ico('Globe2',21)}Carte du monde</button></div></div>`
+   <div class="actions"><button class="primary" data-a="dive">${ico('Mask',26)}Plonger</button><button class="glass" data-a="map">${ico('Globe2',21)}Carte du monde <b class="at-count">${atlasSize}</b></button></div></div>`
   globe($('.globe canvas'),s);$('.globe span').textContent=s.coord
 }
-function map(){
-  modal(`${close()}<div class="eyebrow">Explorer</div><h2>Carte du monde</h2>
-  <div class="map"><canvas></canvas>${spots.map((s,i)=>`<button title="${s.place}" aria-label="${s.place}" data-a="go${i}" class="pin ${i===site?'active':''}" style="top:${(88-s.lat)*100/162}%;left:${(180+s.lon)*100/360}%">${i+1}</button>`).join('')}</div>
-  <div class="destlist">${spots.map((s,i)=>`<button data-a="go${i}" class="${i===site?'active':''}"><span>0${i+1}</span><div>${s.place}<small>${s.country}</small></div>${ico('ArrowUpRight',18)}</button>`).join('')}</div>`,'wide')
-  atlas($('.map canvas'))
+function map(favoritesOnly=false,initialId){
+  modal('', 'catalogue')
+  disposeMap=createCatalogue(dialog, spots, favoritesOnly, initialId)
+  if(dialog.querySelector('.at-details').hidden) dialog.querySelector('[data-at=atlas]').focus({preventScroll:true})
 }
 function gear(){
   modal(`${close()}<div class="eyebrow">Préparer la plongée</div><h2>Équipement</h2><div class="gear">
@@ -94,6 +96,7 @@ async function book(){
   const count=logs.length
   modal(`${close()}<div class="eyebrow">Mes explorations</div><h2>Carnet de plongée</h2>
   <div class="data"><span>${count} plongée${count===1?'':'s'}</span><span>${new Set(logs.map(x=>x.site)).size} / 3 sites</span><span>${new Set(media.filter(x=>x.subject).map(x=>x.site)).size} / 3 espèces cadrées</span></div>
+  ${favoritesLink()}
   ${count?logs.map(l=>{
     const captures=media.filter(x=>x.session===l.id),s=spots[l.site]
     return `<div class="entry"><h3>${s.place} <small>${stamp(l.id)}</small></h3><div class="meta">${ico('Clock',15)} ${time(l.length)} &nbsp; ${ico('WavesArrowDown',16)} ${l.depth.toFixed(1)} m &nbsp; ${ico('Thermometer',15)} ${s.temp} °C</div>
@@ -281,6 +284,7 @@ function action(a){
   if(a==='explore')dialog.close()
   if(a.startsWith('go')){dialog.close();select(Number(a.slice(2)))}
   if(a==='map')map()
+  if(a==='favorites')map(true)
   if(a==='gear')gear()
   if(a==='book')book()
   if(a==='dive')dive()
@@ -320,3 +324,10 @@ document.onkeydown=e=>{
   if(e.code==='KeyF')action('follow')
 }
 document.onkeyup=e=>{if(ocean)ocean.keys[e.code]=false}
+
+function openAtlasLink(){
+  const route=location.hash.match(/^#atlas(?:\/(\d{1,2}))?$/)
+  if(route && screen==='home')map(false, Number(route[1]))
+}
+window.addEventListener('hashchange',openAtlasLink)
+openAtlasLink()
