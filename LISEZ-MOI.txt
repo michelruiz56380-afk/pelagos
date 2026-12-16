@@ -1,6 +1,14 @@
 PELAGOS    /    Prototype jouable
 
-Ouvre Pelagos.html avec un navigateur récent compatible WebGL 2, de préférence sur un ordinateur avec accélération graphique. Le fichier contient le jeu et ses ressources. Si ton appareil ouvre seulement un aperçu du fichier, utilise la version hébergée. Les réglages de confidentialité de certains navigateurs peuvent limiter la sauvegarde locale.
+Ouvre index.html dans ce kit ou Pelagos.html après compilation avec un navigateur récent compatible WebGL 2, de préférence sur un ordinateur avec accélération graphique. Le fichier contient le jeu et ses ressources. Si ton appareil ouvre seulement un aperçu du fichier, utilise la version hébergée. Les réglages de confidentialité de certains navigateurs peuvent limiter la sauvegarde locale.
+
+ESSAI DU RENDU SOUS-MARIN
+
+Pour commencer, clique sur Plonger et regarde la tortue quelques secondes sans bouger. Appuie sur C ou sur l’œil en haut à droite pour masquer les commandes. La même action les réaffiche. Appuie sur F pour retrouver l’animal après un déplacement.
+
+Pour comparer les anciens et nouveaux visuels dans le kit, ouvre comparatif/index.html et déplace le curseur. La comparaison emploie la même caméra que la version publique. Le bouton « Nouvelle vue du jeu » montre le cadrage de l’essai. Les images du comparatif sont des captures du moteur 3D.
+
+Les textures de surface et de roche ont été générées par IA. Les ombres mobiles et la mise au point sont prévues pour les appareils avec accélération graphique. Les machines en rendu logiciel utilisent une variante simplifiée et peuvent manquer de fluidité.
 
 ESSAI EN TROIS MINUTES
 

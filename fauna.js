@@ -14,13 +14,35 @@ function paint(size) {
   return img.getContext('2d');
 }
 
-function finish(ctx) {
+const clamp = (x,lo=0,hi=1)=>Math.max(lo,Math.min(x,hi));
+const smooth=x=>clamp(x)**2*(3-2*clamp(x));
+
+// Break up the pigment boundaries and give the keratin a worn, mottled finish.
+// Sample a periodic fractal field at several scales, including a fine pore layer.
+function finish(ctx, shell=false) {
   const size=ctx.canvas.width;
-  // Granular surface wear
-  const pixels=ctx.getImageData(0,0,size,size);
-  for(let i=0;i<pixels.data.length;i+=4){
-    const d=(rand()-.5)*27;
-    for(let k=0;k<3;k++)pixels.data[i+k]+=d;
+  const pixels=ctx.getImageData(0,0,size,size), data=pixels.data, src=data.slice();
+  const noise=Float32Array.from({length:65536},()=>rand()-.5);
+  function n(x,y) {
+    const i=x|0, j=y|0, a=x-i, b=y-j;
+    const k=(i+j*256)&65535;
+    return (noise[k]*(1-a)+noise[k+1&65535]*a)*(1-b)+
+      (noise[k+256&65535]*(1-a)+noise[k+257&65535]*a)*b;
+  }
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++) {
+    const i=(x+y*size)*4;
+    const a=n(x/24,y/24), b=n(x/9,y/9), f=n(x/3,y/3);
+    const u=clamp(Math.round(x+4*a+2*b+2*f),0,size-1);
+    const v=clamp(Math.round(y+3*n(y/27,x/27)+2*n(y/6,x/6)+f),0,size-1);
+    const j=(v*size+u)*4;
+    const grain=(rand()-.5)*31;
+    const cloud=a*.7+b*.52+f*.42;
+    const dye=clamp(cloud*.75+.55)*clamp((178-src[j])/100);
+    const patina=shell?clamp((cloud+.33*n(x/60,y/60)+.32*n(x/1.6,y/1.6)) * 4)*dye:0;
+    const m=1+.38*cloud+.22*f;
+    data[i]=src[j]*m+grain+patina*134;
+    data[i+1]=src[j+1]*m+grain+patina*73;
+    data[i+2]=src[j+2]*m+grain+patina*14;
   }
   ctx.putImageData(pixels,0,0);
   const texture=new T.CanvasTexture(ctx.canvas);
@@ -108,23 +130,40 @@ function shellTexture(ventral) {
     }
     for(let j=0;j<12;j++)plate([ring(j,.91),ring(j+1,.91),ring(j+1.15,1.08),ring(j+.15,1.08)]);
   }
-  return finish(c);
+  return finish(c,!ventral);
 }
 
-// Irregular scales on ivory skin, each clipped to its closest neighbours
+// Neck, cheek and paired prefrontal shields share cylindrical UVs. On flippers
+// the small scales cluster along the shoulder and widen towards the leading edge.
 function skinTexture(head) {
-  const c=paint(512);
-  c.fillStyle='#f3d9a8'; c.fillRect(0,0,512,512);
+  const size=768, c=paint(size);
+  const fade=c.createLinearGradient(0,0,0,size);
+  for(const [p,col] of [[0,'#d7c597'],[.18,'#f8e6b6'],[.36,'#d1ac69'],[.52,'#ae894c'],[.68,'#d6b478'],[.82,'#f2dfb6'],[1,'#d7c597']])fade.addColorStop(p,col);
+  c.fillStyle=fade;c.fillRect(0,0,size,size);
   const points=[];
-  for(let i=0;i<(head?174:225);i++) {
-    const x=rand(), y=rand();
-    points.push([512*x,512*y]);
+  if(head) {
+    for(let i=0;i<600;i++) {
+      const x=rand(),y=rand();
+      if(x<.55 || x<.67 && (y<.27||y>.73)) points.push([size*x,size*y]);
+    }
+    for(const sign of [-1,1]) {
+      for(const [x,y] of [[.62,.45],[.69,.42],[.73,.49],[.79,.396],[.84,.46],[.92,.47],
+          [.62,.34],[.62,.26],[.68,.288],[.70,.20],[.81,.286],[.88,.32],[.935,.34],
+          [.59,.183],[.64,.21],[.76,.12],[.735,.015],[.87,.15],[.9,.05]]) {
+        points.push([x*size,(.5+sign*(.5-y))*size]);
+      }
+    }
+  } else {
+    for(let i=0;i<640;i++){
+      const x=rand();
+      if(x<.20||rand()>.72) points.push([x*size,rand()*size]);
+    }
   }
   for(const [x,y] of points){
-    let poly=[[-80,-80],[592,-80],[592,592],[-80,592]];
+    let poly=[[-80,-80],[size+80,-80],[size+80,size+80],[-80,size+80]];
     for(const [u,v] of points) {
       const dx=u-x, dy=v-y;
-      if(dx===0&&dy===0 || dx*dx+dy*dy>25000)continue;
+      if(dx===0&&dy===0 || dx*dx+dy*dy>95000)continue;
       const clipped=[];
       const d=([a,b])=>(a-(x+u)/2)*dx+(b-(y+v)/2)*dy;
       for(let j=0;j<poly.length;j++){
@@ -134,31 +173,64 @@ function skinTexture(head) {
       }
       poly=clipped;
     }
-    const a=abs(y/512-.5);
-    c.globalAlpha=head? Math.min(1,Math.max(.09,(.344-a)*12))*Math.min(1,Math.max(.12,(x-130)/90)) : 1;
-    const col=c.createLinearGradient(x-12,y-12,x+16,y+18);
-    col.addColorStop(0,rand()<.5?'#45371f':'#39291b');
-    col.addColorStop(1,rand()<.65?'#8f5e29':'#c79749');
+    const a=abs(y/size-.5),u=x/size;
+    const nape=head && u<.56;
+    c.globalAlpha=nape?.05+.57*rand()*smooth((.48-a)*5):head?.87+.13*rand():.99;
+    if(head&&u>.56&&a>.33)c.globalAlpha*=.06;
+    if(head&&u>.88&&a>.15)c.globalAlpha*=.08;
+    const col=c.createLinearGradient(x-18,y-25,x+24,y+31);
+    col.addColorStop(0,rand()<.5?'#231912':'#483525');
+    col.addColorStop(.63,rand()<.65?'#251d15':'#21191a');
+    col.addColorStop(1,rand()<.65?'#664329':'#91602d');
     c.fillStyle=col;
-    c.strokeStyle='#f5dfaa'; c.lineWidth=head?5:3.3;
+    c.strokeStyle='#edd19b'; c.lineWidth=head?(nape?2:6+rand()*5):2+rand()*4;
+    const shrink=nape?.86:head?.975:.985;
+    const pts=poly.map(([px,py])=>[x+(px-x)*shrink,y+(py-y)*shrink]);
     c.beginPath();
-    for(let j=0;j<poly.length;j++) {
-      const a=poly[j],b=poly[(j+1)%poly.length];
-      for(const s of [.16,.84])c.lineTo(a[0]+(b[0]-a[0])*s,a[1]+(b[1]-a[1])*s);
+    for(let j=0;j<pts.length;j++) {
+      const a=pts[j],b=pts[(j+1)%pts.length];
+      if(!j)c.moveTo(a[0],a[1]);
+      c.lineTo(a[0]*.32+b[0]*.68,a[1]*.32+b[1]*.68);
+      const e=pts[(j+2)%pts.length];
+      c.quadraticCurveTo(b[0],b[1],b[0]*.68+e[0]*.32,b[1]*.68+e[1]*.32);
     }
     c.closePath(); c.fill(); c.stroke();
   }
   c.globalAlpha=1;
-  for(let j=0;j<2200;j++) {
-    c.fillStyle=rand()<.5?'#57371140':'#f9d38c57';
-    c.beginPath();c.arc(rand()*512,rand()*512,rand()*1.7,0,tau);c.fill();
+  for(let j=0;j<(head?6400:3200);j++) {
+    const x=rand()*size,y=rand()*size;
+    c.fillStyle=rand()<.6?'#35221676':'#f9d38c57';
+    c.beginPath();c.arc(x,y,rand()*(head&&x<size*.5?3:1.55),0,tau);c.fill();
   }
   if(head) {
-    const g=c.createLinearGradient(0,0,512,0);
-    g.addColorStop(0,'#2c2219cc');g.addColorStop(.28,'#54472939');g.addColorStop(.50,'#54472900');
-    g.addColorStop(.87,'#e1c28800');g.addColorStop(.97,'#eed290db');
-    c.fillStyle=g;c.fillRect(0,0,512,512);
+    // Mineral staining along the keratin beak and compressed skin in neck folds.
+    for(const sign of [-1,1]){
+      for(let j=0;j<340;j++){
+        const x=rand()*.16+.79;
+        const y=.5+sign*(.265-.44*(x-.79)-rand()*.038);
+        const width=1+rand()*2.2;
+        c.fillStyle='#4228167d';
+        c.beginPath();c.ellipse(x*size,y*size,width,width*(2+3*rand()),.34*sign,0,tau);c.fill();
+      }
+    }
+    for(let j=0;j<31;j++){
+      const x=105+j*9.5+rand()*4;
+      for(const offset of [2,0]){
+        c.lineWidth=1+2*rand();
+        c.strokeStyle=offset?'#fff5b968':'#3319096a';
+        c.beginPath();
+        for(let i=0;i<=size;i+=5)c.lineTo(x+offset+8*sin(i*.019+j*.24)+4*cos(i*.06+j*.36),i);
+        c.stroke();
+      }
+    }
   }
+  const shade=c.createLinearGradient(0,0,size,0);
+  shade.addColorStop(0,'#150f08ed');
+  shade.addColorStop(head?.26:.15,'#2d1f15a0');
+  shade.addColorStop(head?.49:.38,'#4e342000');
+  shade.addColorStop(.92,'#ffb45400');
+  shade.addColorStop(1,'#ecc58745');
+  c.fillStyle=shade;c.fillRect(0,0,size,size);
   return finish(c);
 }
 
@@ -200,46 +272,114 @@ function turtle() {
   for(const ventral of [false,true]) {
     surface(actor,textured(shellTexture(ventral),ventral?.003:.013),30,96,(r,a)=>{
       const x=r*cos(a),z=r*sin(a),h=1-r*r;
-      const ripple=pow(r,12)*.005*sin(24*a);
+      const notch=pow(r,9)*(.004+.012*(1-x))*sin(24*a+.6*sin(5*a))
+      const ripple=pow(r,12)*.006*sin(24*a);
       const y=-.07+.024*x+.014*cos(4*a)*r*r+ripple;
-      const top=.367*pow(h,.68)*(1+.20*x)+.021*h*exp(-sq(z*8));
-      return [-.216+.842*x+ripple,y+(ventral?-.184*pow(h,.49):top),z*.63*(1+.175*x),.5+.485*z+.003*sin(33*x+25*z)+.002*cos(53*z),.5-.485*x+.006*sin(13*x-6*z)+.0018*sin(41*z)];
+      const top=.352*pow(h,.68)*(1+.20*x)+.021*h*exp(-sq(z*8));
+      return [-.216+.842*x+notch,y+(ventral?-.171*pow(h,.49):top),z*(.637+notch)*(1+.175*x),.5+.485*z+.003*sin(33*x+25*z)+.002*cos(53*z),.5-.485*x+.006*sin(13*x-6*z)+.0018*sin(41*z)];
     },!ventral);
   }
 
+  // Wider paired shoulders meet just under the shell. The throat, orbital
+  // slope and downturned point of the beak are one continuous mesh.
   const head=new T.Group();actor.add(head);
-  head.position.set(.366,-.072,0);
-  // Longitudinal sections of neck, brow and curved beak
+  head.position.set(.302,-.063,0);
   const sections=[
-    [0,0,.148,.143],[.12,.011,.158,.150],[.23,.031,.141,.135],[.304,.057,.128,.123],
-    [.386,.074,.147,.149],[.49,.085,.181,.178],[.57,.087,.198,.188],
-    [.675,.093,.198,.178],[.76,.097,.167,.155],[.813,.095,.138,.128],
-    [.861,.09,.097,.091],[.889,.077,.068,.058],[.903,.050,.037,.031],[.91,.039,.001,.001]
+    // x, crown, throat, half-width
+    [0,.163,-.142,.226],[.13,.159,-.149,.204],[.225,.166,-.121,.164],
+    [.321,.182,-.092,.133],[.4,.202,-.081,.131],[.49,.222,-.083,.153],
+    [.575,.24,-.078,.172],[.65,.242,-.069,.173],[.71,.228,-.056,.157],
+    [.77,.208,-.041,.13],[.815,.188,-.029,.11],[.865,.155,-.009,.088],
+    [.899,.119,.008,.062],[.925,.073,.003,.036],[.942,.036,-.006,.014],
+    [.946,.012,.011,.0001]
   ];
-  const curve=new T.CatmullRomCurve3(sections.map(([x,y,w])=>new T.Vector3(x,y,w)));
-  const depth=new T.CatmullRomCurve3(sections.map(([x,y,w,d])=>new T.Vector3(x,y,d)));
-  function section(t,a) {
-    const {x,y,z:w}=curve.getPoint(t),d=depth.getPoint(t).z;
-    const fold=.0042*sin(x*180+sin(a)*2)*exp(-sq((x-.25)*6));
-    return [x,y-(w+fold)*cos(a), (d+fold)*sin(a),x/.91,a/tau];
+  function profile(x) {
+    let i=0;
+    while(i<sections.length-2&&sections[i+1][0]<x)i++;
+    const a=sections[Math.max(i-1,0)],b=sections[i],c=sections[i+1],d=sections[Math.min(i+2,sections.length-1)];
+    const dx=c[0]-b[0],t=(x-b[0])/dx;
+    return [1,2,3].map(k=>{
+      const v0=dx*(c[k]-a[k])/(c[0]-a[0]), v1=dx*(d[k]-b[k])/(d[0]-b[0]);
+      return b[k]+(c[k]-b[k])*smooth(t)+v0*t*sq(1-t)-v1*sq(t)*(1-t);
+    });
   }
-  surface(head,textured(skinTexture(true),.006),68,52,section);
-  for(const s of [1,-1]){
-    const mouth=[];
-    for(let i=0;i<=26;i++) {
-      const t=.51+.49*i/26;
-      const [x,y,z]=section(t,1.21+.153*(i/26)+.10*sin(i*.27));
-      mouth.push(new T.Vector3(x+.002,y,s*z*1.005));
+  const eyeX=.725,eyeY=.126;
+  function halfWidth(x,y) {
+    const [top,bottom,w]=profile(x);
+    const ny=2*(y-bottom)/(top-bottom)-1;
+    const orbit=exp(-sq((x-eyeX)/.073)-sq((y-.154)/.047));
+    const muzzle=smooth((x-.8)*9);
+    return w*pow(clamp(1-ny*ny),.42-.1*muzzle)* (1-.083*ny)
+      +.012*orbit;
+  }
+  const section=(u,a)=>{
+    const x=.946*(1-pow(1-u,1.52));
+    const [top,bottom]=profile(x);
+    const fold=exp(-sq((x-.321)*7.65));
+    const ridge=sin(187*x+2*cos(a*3)+cos(x*56+sin(a*9)))+.53*cos(x*289+cos(a*5)*3)+.55*cos(x*86+sin(a*2));
+    const skin=fold*.0039*ridge;
+    const y=bottom+(top-bottom)*(.5-.5*cos(a));
+    const z=halfWidth(x,y)*Math.sign(sin(a));
+    return [x,y-skin*cos(a),z+skin*sin(a),x/.946,a/tau];
+  };
+  surface(head,textured(skinTexture(true),.0025),118,60,section);
+  for(const s of [-1,1]) {
+    // Layer concentric lid folds on the slope of the orbit. A flatter, glossy
+    // cornea sits inside them, not a spherical eye on top of the face.
+    function socket(rings,kind){
+      const shape=new T.BufferGeometry(),pts=[],rgb=[],idx=[];
+      const n=48;
+      for(let j=0;j<rings.length;j++){
+        const [rx,ry,z,tint]=rings[j];
+        for(let i=0;i<n;i++){
+          const a=tau*i/n, da=rx*cos(a),db=ry*sin(a);
+          const x=eyeX+da,y=eyeY+db+.12*da;
+          const grain=kind==='lid'?(.45+rand()*.84):(.85+rand()*.24);
+          const c=new T.Color(tint).multiplyScalar(grain);
+          rgb.push(c.r,c.g,c.b);
+          pts.push(x,y,s*(halfWidth(x,y)+z+(kind==='lid'? .0015*cos(17*a):0)));
+          if(!j)continue;
+          const k=n*j+i,m=n*j+(i+1)%n;
+          if(s>0)idx.push(k-n,k,m,m,m-n,k-n);else idx.push(k-n,m,k,m,k-n,m-n);
+        }
+      }
+      shape.setIndex(idx);shape.setAttribute('position',new T.Float32BufferAttribute(pts,3));
+      shape.setAttribute('color',new T.Float32BufferAttribute(rgb,3));shape.computeVertexNormals();
+      const mesh=new T.Mesh(shape,new T.MeshStandardMaterial({vertexColors:true,roughness:kind==='lid'?.61:.18}));
+      head.add(mesh);
     }
-    appendDetail(new T.TubeGeometry(new T.CatmullRomCurve3(mouth),30,.005,6,false),0x402c17);
-    sphere(0x402c17,.712,.158,.144*s,.073,.065,.033);
-    sphere(0xe1b774,.717,.161,.151*s,.061,.053,.031);
-    sphere(0x121419,.721,.161,.157*s,.048,.045,.032);
-    sphere(0xefffff,.735,.179,.185*s,.008,.008,.005);
-    sphere(0x402c17,.863,.151,.057*s,.015,.009,.011,-.66);
+    socket([
+      [.0001,.0001,.0177,0x030507],[.012,.011,.017,0x040608],
+      [.019,.016,.0154,0x090d13],[.021,.017,.0143,0x58402b],
+      [.026,.022,.0125,0x453123],[.03,.024,.0096,0x140e0b],[.034,.029,.005,0x171513]
+    ],'cornea');
+    socket([
+      [.029,.021,.0093,0x100e0b],[.033,.026,.014,0x372721],[.036,.029,.014,0x9d7951],
+      [.039,.035,.01,0x302412],[.042,.038,.007,0x351e10],[.047,.042,.01,0xb99868],
+      [.05,.046,.006,0x50371f],[.053,.05,.003,0x392615],[.06,.056,-.004,0xbba681]
+    ],'lid');
+    const lip=[],jaw=[],crease=[];
+    for(let i=0;i<=42;i++) {
+      const t=i/42,x=.574+.365*t;
+      const y=.035+.024*sin(t*PI*.86)-.041*pow(t,6);
+      lip.push(new T.Vector3(x,y,s*halfWidth(x,y)));
+      jaw.push(new T.Vector3(x,y-.009,s*halfWidth(x,y-.009)));
+      if(t<.76)crease.push(new T.Vector3(x,y-.036,s*halfWidth(x,y-.036)));
+    }
+    for(const [pts,r,col] of [[lip,.0037,0x2d1f17],[jaw,.0034,0xe3c68a],[crease,.0017,0x926b3d]]) {
+      appendDetail(new T.TubeGeometry(new T.CatmullRomCurve3(pts),52,r,6,false),col);
+    }
+    // Raised rim, recessed nares, narrow glint along the top of the cornea.
+    const nose=.881,ny=.114,nz=halfWidth(nose,ny);
+    const disk=(r,d,col)=>appendDetail(new T.SphereGeometry(1,20,10)
+      .scale(r,r*.74,r*.43).rotateZ(-.62).rotateX(-.65*s).rotateY(.94*s)
+      .translate(nose+d,ny+d,s*(nz+d)),col);
+    disk(.017,.0001,0x977044);disk(.012,.002,0x1f1913);
+    sphere(0x9eb8b6,eyeX+.008,eyeY+.009,s*(halfWidth(eyeX+.008,eyeY+.009)+.017),.0033,.0013,.0017,.12);
   }
-  head.add(new T.Mesh(mergeGeometries(details),new T.MeshStandardMaterial({vertexColors:true,roughness:.43})));
+  head.add(new T.Mesh(mergeGeometries(details),new T.MeshStandardMaterial({vertexColors:true,roughness:.5})));
   details.forEach(g=>g.dispose());
+
   const fins=[];
   for(const front of [true,false])for(const s of [1,-1]) {
     const root=new T.Group();
@@ -247,11 +387,11 @@ function turtle() {
     actor.add(root);
     const fin=surface(root,hide,35,18,(u,a)=>{
       u=sin(u*PI*.5);
-      const x=front?.159*sin(PI*u)-.435*pow(u,2.04):-.396*u;
+      const x=front?.158*sin(PI*u)-.493*pow(u,2.04):-.441*u;
       const r=front?.247*pow(1-u,.42)*(.64+.55*sin(2.8*u)):.193*pow(1-u,.42)*(.63+.65*sin(PI*u));
-      const h=(front?.086:.065)*pow(1-u,.76);
+      const h=(front?.097:.074)*pow(1-u,.78)*(1-.24*sin(u*PI));
       const l=(front?1.115:.57)*u;
-      return [x+r*cos(a),h*sin(a)-.038*u,l*s,u,.56+x+r*cos(a)];
+      return [x+r*cos(a),h*sin(a)-.047*u,l*s,u,.56+x+r*cos(a)];
     },s===1);
     const vertices=fin.geometry.attributes.position;
     if(front){
@@ -261,17 +401,19 @@ function turtle() {
     fins.push({s,root,front,fin,vertices,rest:vertices.array.slice()});
   }
   actor.userData.animate=t=>{
-    const f=t*2.12;
-    head.rotation.z=.014+.052*sin(t*1.6);head.rotation.y=.108*sin(t*.982);
+    // Turtles alternate a firm downstroke, a short recovery and a glide.
+    const f=t*1.75+.39*sin(t*1.75-.8)+.22*sin(t*.71);
+    head.rotation.z=.028+.052*sin(t*1.26);head.rotation.y=.106*sin(t*.93);
     for(const {s,root,front,fin,vertices,rest} of fins){
       if(front) {
-        const phase=f+.07*s;
-        root.rotation.x=-s*(.225+.729*sin(phase));
-        root.rotation.y=s*(.11+.282*cos(phase));
+        const phase=f+.12*s;
+        root.rotation.x=-s*(.053+.685*sin(phase));
+        root.rotation.y=s*(-.012+.272*cos(phase));
         root.rotation.z=.12-.337*cos(phase+.3);
         for(let i=0;i<vertices.count;i++){
           const u=abs(rest[3*i+2])/1.115;
-          vertices.setY(i,rest[3*i+1]-.425*u*u*cos(phase-u*.53));
+          vertices.setY(i,rest[3*i+1]-.46*u*u*cos(phase-u*.72)+.046*u*sin(phase-1.42*u));
+          vertices.setX(i,rest[3*i]-.071*u*u*cos(phase-1.45*u));
         }
         vertices.needsUpdate=true;
         fin.geometry.computeVertexNormals();

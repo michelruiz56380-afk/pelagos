@@ -29,27 +29,22 @@ export function createReef(site, floorY, lite=false) {
     tex.needsUpdate = true
     return tex
   }
-  const stoneMap = map((x,z)=>{
-    const l = 84 + 95*noise(x,z,6) + 90*noise(x,z,19) + 145*noise(x,z,60) -
-      148*noise(x,z,104) + range(-80,80)
-    const warm = 76*sin(12*noise(x,z,6)+2*noise(x,z,32))
-    return [l+warm,l,l-warm]
-  })
   const coralMap = map((x,z)=>{
     const pores=sin((x+4*noise(x,z,10))*circle/5.33)*cos((z+4*noise(x,z,8))*circle/5.33)
     const l = 160 + 78*noise(x,z,12) + range(-32,32) + 60*pores - (noise(x,z,58) > .77 ? 125 : 0)
     return [l,l,l]
   })
   const brainMap = map((x,z)=>{
-    const band = sin(noise(x,z,38)*14 + 3*noise(x,z,6))
+    const band = sin(noise(x,z,19)*12 + 3*noise(x,z,6))
     const l = 165 + 78*band + range(-24,24)
     return [l,l,l*.85]
   })
   const material = (tex, bumpScale) => new T.MeshStandardMaterial({
     vertexColors:true, map:tex, bumpMap:tex, bumpScale, roughness:.9, side:T.DoubleSide
   })
-  const rockMat = material(stoneMap,.22), coralMat = material(coralMap,.095)
-  const brainMat = material(brainMap,.14)
+  const rockMat = material(null,.035), coralMat = material(coralMap,.026)
+  rockMat.name='limestone'
+  const brainMat = material(brainMap,.032)
   const plantMat = new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.85})
   const templates = []
   function model(paint, mat=coralMat, moving=false) {
@@ -86,185 +81,286 @@ export function createReef(site, floorY, lite=false) {
     templates.push(result)
     return result
   }
-  function mound(smooth,low) {
-    const steps = low ? 5 : smooth?6:9
-    return model((rings)=>rings(low?8:smooth?11:16,steps+1,(a,j)=>{
-      const h = Math.PI*(j/steps-.5), y = sin(h), r = cos(h)
-      const d = (sin(3*a+4*y)+.6*sin(6*a-2*y)+.4*sin(9*a+y*9))
-      const w = r*(1+d*(smooth?.025:.17)), l = (.15+.95*max(0,y))*(1+.27*d)
-      return [cos(a)*w, y + r*d*(smooth?.03:.124), sin(a)*w,
-        [l, l*.89+.075, l*.74+.15]]
-    }),smooth?brainMat:rockMat)
+  // Angular ledges, undercuts, channels and weathered crowns. Keep the same
+  // radial grid for each outcrop so colonies can root on the actual triangles.
+  function limestone(hi,bias) {
+    const n=hi?(lite?20:38):11, levels=hi?(lite?12:23):6
+    const m=model(rings=>rings(n,levels+1,(a,j)=>{
+      const t=j/levels, y=sin((t-.5)*Math.PI)
+      const r=pow(max(0,1-pow(abs(y),2.65)),.46)
+      const folds=sin(a*4+bias+2*y)+.51*sin(9*a-2*y)+.42*cos(6*a+8*y)
+      const shelf=sin(13*y+1.6*sin(a*2+bias))*.062
+      const erosion=.128*folds+shelf+.058*sin(14*a+14*y)+.062*cos(11*a-19*y+bias)+.04*sin(19*a+43*y)+.025*cos(a*25+37*y)
+      const scale=r*(1+erosion-.06*y)
+      const stain=.43+.53*max(y,0)+.19*y+erosion*1.54+.073*sin(11*y-3*a)
+      const light=max(.045,stain)
+      return [cos(a)*scale+.1*y, y+r*(.03*folds+.05*sin(3*a+5*y)),sin(a)*scale,
+        [light,light*.95+.016,light*.87+.022],a*4/circle,t*2]
+    }),rockMat)
+    // Barycentric evaluation of the same two triangles made by rings().
+    const points = m.geo.attributes.position
+    m.root=(u,t)=>{
+      const i=u*n,j=t*levels
+      const col=Math.floor(i),row=Math.floor(j)
+      let a=row*(n+1)+col,dx=i-col,dy=j-row,step=1
+      if(dx+dy>1){a+=n+2; step=-1; dx=1-dx;dy=1-dy}
+      return new V().fromBufferAttribute(points,a).multiplyScalar(1-dx-dy)
+        .addScaledVector(new V().fromBufferAttribute(points,a+step),dx)
+        .addScaledVector(new V().fromBufferAttribute(points,a+step*(n+1)),dy)
+    }
+    return m
   }
-  const boulders=[mound(false,false),mound(false,true)], brain=mound(true,false)
-  const plate = model(rings=>rings(32,8,(a,j)=>{
-    const wave = cos(a*5)+.6*sin(a*8)+.3*cos(4*a)+.5*sin(a*11)
-    const r=[.19,.25,.68,.99,1,.94,.5,0][j]*(1+.1*wave+.022*sin(15*a))
-    const y=[-.16,.07,.17,.27,.325,.302,.23,.21][j] + (.055*wave+.08*sin(a*2))*r
-    const l=[.28,.22,.35,.82,[2.25,3,3.8],1.14,.79,.43][j]
-    return [r*cos(a),y,r*sin(a),l,r*cos(a)*.55,r*sin(a)*.55]
-  }))
-  const tubes = model(rings=>{
-    for(const [x,z,height,rad] of [[-.15,0,1,.177],[.15,.12,.65,.14],[.13,-.17,.82,.127]]) {
-      rings(8,7,(a,j)=>{
-        const h=[-.12,.36,.78,1,.987,.87,.43][j]
-        const r=rad*[.75,1,1.06,1.15,.8,.7,.1][j]
-        return [x*(1+.77*h)+r*cos(a), h*height+.016*sin(3*a), z*(1+.77*h)+r*sin(a),
-          [.22,.72,.92,[1.58,1.58,1.46],1,.18,.018][j]]
+  const boulders=[limestone(true,1.3),limestone(true,4.7),limestone(false,2)]
+  const brain=model(rings=>rings(14,8,(a,j)=>{
+    const y=sin((j/7-.5)*Math.PI), w=sqrt(1-y*y)
+    const lobes=.073*sin(a*5+y*3)+.038*sin(a*9+5*y)+.041*sin(a*4-y*8)
+    const r=w*(.78+lobes), v=y*.56+w*.83*lobes
+    const l=max(.05,.46+.87*v+1.56*lobes)
+    return [r*cos(a),v,r*sin(a),l,a*2/circle,y*.5]
+  }),brainMat)
+  // Tiered plating corals grow from a short dark stalk to a pale, rippled lip.
+  function table(spines) {
+    return model((rings,pt,idx)=>{
+      const radius = a=>.84+.103*cos(3*a)+.05*sin(7*a)-.069*cos(5*a)+.036*sin(16*a)+.023*sin(23*a)
+      const crown = (a,r)=>.15+.12*r*r+r*(.051*cos(5*a)+.07*sin(2*a)+.035*sin(a*8)+.018*cos(18*a))
+      rings(spines?38:17,8,(a,j)=>{
+        const u=[.12,.18,.72,.993,1,.95,.58,0][j], r=u*radius(a)
+        const y=crown(a,u)+[-.34,-.13,-.057,-.028,0,-.015,.007,0][j]
+        const l=[.105,.17,.27,.54,[1.72,2.13,2.51],.82,.57,.38][j]
+        return [r*cos(a),y,r*sin(a),l,.75*r*cos(a),.75*r*sin(a)]
+      })
+      // Thousands of small axial corallites across the colony. Only those
+      // close enough to break the silhouette need individual geometry.
+      for(let i=0;i<spines;i++) {
+        const a=i*2.39996,u=sqrt((i+.5)/spines)*.975
+        const r=u*radius(a),x=r*cos(a),z=r*sin(a),y=crown(a,u)
+        const w=range(.015,.039),h=range(.036,.104)*(1.23-u*.5)
+        const p=pt(x*1.02,y+h,z*1.02,[1.37,1.56,1.77],x,z)
+        for(let k=0;k<3;k++){
+          const phi=a+k*circle/3
+          pt(x+cos(phi)*w,y-.027,z+sin(phi)*w,.27,x,z)
+          idx.push(p,p+1+(k+1)%3,p+1+k)
+        }
+      }
+    })
+  }
+  const tables=[table(0),table(lite?27:131)]
+  const vase=model(rings=>{
+    for(const [x,z,height,rad] of [[-.17,0,.96,.20],[.085,.14,.56,.132],[.12,-.078,.72,.142]]) {
+      rings(lite?7:14,10,(a,j)=>{
+        const h=[-.16,.19,.51,.84,.963,1,.97,.89,.73,.31][j]
+        const r=rad*[.48,.9,1.05,.84,.88,.86,.72,.68,.55,0][j]*(1+.076*cos(a*5+4*h)+.047*cos(a*8-4*h))
+        return [x*(1+.94*h)+r*cos(a), h*(height+.039*sin(3*a)+.024*cos(5*a)), z*(1+.61*h)+r*sin(a),
+          [.086,.27,.7,.95,.97,[1.5,1.3,1.16],.89,.32,.034,.002][j],a/circle,h*.92]
       })
     }
   })
-  const antler = model(rings=>{
-    function twig(x,y,z,a,h,r,lean,tip) {
-      rings(4,3,(phi,j)=>{
-        const t=j/2, bend=lean*(1.3*t-.3*t*t)
-        const w=r*[1,.70,.25][j]
-        return [x+bend*cos(a)+w*cos(phi),y+h*t,z+bend*sin(a)+w*sin(phi),
-          j===2&&tip?[1.85,2.1,2.3]:.46+.76*(y+h*t)]
-      })
-    }
-    for(let i=0; i<6; i++) {
-      const a=i*circle/6, d=range(.24,.62), h=.66-.56*d+range(-.06,.04)
-      twig(0,-.08,0,a,h+.08,.088,d,false)
-      for(let k=0;k<4;k++) {
-        const t=k===0?1:range(.35,.91)
-        twig(cos(a)*d*t*(1.3-.3*t), h*t-.066, sin(a)*d*t*(1.3-.3*t), a+range(-1.5,1.5),
-          range(.22,.38),range(.041,.064),range(.01,.25),true)
+  // Forking acropora, with dark lower stems and ivory growing tips. A shared
+  // triangular stem needs six faces even when a colony has hundreds of twigs.
+  function staghorn(count) {
+    return model((rings,pt,idx)=>{
+      function branch(base,tip,w,l,outer=false){
+        const normal=tip.clone().sub(base).normalize()
+        const side=new V(normal.y,-normal.x,0).normalize()
+        const tangent=new V().crossVectors(normal,side)
+        for(let k=0;k<3;k++){
+          const a=k*circle/3
+          const v=side.clone().multiplyScalar(w*cos(a)).addScaledVector(tangent,w*sin(a))
+          const i=pt(base.x+v.x,base.y+v.y,base.z+v.z,l*.52)
+          v.multiplyScalar(outer?.47:.74)
+          pt(tip.x+v.x,tip.y+v.y,tip.z+v.z,outer?[1.6,1.87,2.17]:l)
+          const b=k===2?i-4:i+2
+          idx.push(i,b,i+1,i+1,b,b+1)
+          if(k===2&&outer)idx.push(i-3,i-1,i+1)
+        }
       }
-    }
-  })
-  const fan = model((rings,pt,idx)=>{
-    function branch(x,y,z,a,len,w,level) {
-      const endX=x+sin(a)*len, endY=y+cos(a)*len, endZ=z+range(-.047,.047)
-      const dx=cos(a)*w, dy=-sin(a)*w
-      const shade=.42+.85*y
-      const i=pt(x-dx,y-dy,z,shade)
-      pt(x+dx,y+dy,z,shade)
-      pt(endX-.62*dx,endY-.62*dy,endZ,shade+.38)
-      pt(endX+.62*dx,endY+.62*dy,endZ,shade+.38)
-      idx.push(i,i+1,i+2,i+1,i+3,i+2)
-      if(level>0) for(const side of [-1,1]) {
-        branch(endX,endY,endZ,a*.79+side*range(.13,.56),len*range(.71,.96),.76*w,level-1)
+      for(let i=0;i<count;i++){
+        const a=i*2.39996, d=.68*sqrt((i+.4)/count),h=.63-.5*d*d+range(-.096,.04)
+        const root=new V(0,-.075,0)
+        const end=new V(cos(a)*d,h*.69,sin(a)*d)
+        branch(root,end,.059,.43)
+        const forks=count>7?3:2
+        for(let j=0;j<forks;j++){
+          const b=a+j*2.26+range(-.52,.52)
+          const node=root.clone().lerp(end,1-j*.225)
+          const top=node.clone().add(new V(.16*cos(b),range(.19,.28),.16*sin(b)))
+          branch(node,top,.031,.78)
+          const tips=count>7?3:2
+          for(let k=0;k<tips;k++){
+            const start=node.clone().lerp(top,1-.23*k),phi=b+k*2.46
+            const finish=start.clone().add(new V(.071*cos(phi),range(.074,.21),.071*sin(phi)))
+            branch(start,finish,range(.012,.024),1.01,true)
+          }
+        }
       }
-    }
-    for(let i=-3;i<=3;i++) branch(0,-.05,0,i*.315,.26,.021,4)
-  },plantMat,true)
+    },plantMat)
+  }
+  const branches=[staghorn(5),staghorn(lite?8:15)]
+  function gorgonian(depth) {
+    return model((rings,pt,idx)=>{
+      function twig(x,y,z,a,len,w,level) {
+        const endX=x+sin(a)*len,endY=y+cos(a)*len,endZ=z+range(-.077,.077)*len*2.8
+        const dx=cos(a)*w,dy=-sin(a)*w
+        const l=.32+.67*y+range(-.125,.125)
+        const i=pt(x-dx,y-dy,z,l)
+        pt(x+dx,y+dy,z,l*.8)
+        pt(endX-.68*dx,endY-.68*dy,endZ,l+.34)
+        pt(endX+.68*dx,endY+.68*dy,endZ,l+.16)
+        idx.push(i,i+1,i+2,i+1,i+3,i+2)
+        if(level>0)for(const side of [-1,1]){
+          twig(endX,endY,endZ,a*.86+side*range(.09,.62),len*range(.66,.97),w*.75,level-1)
+        }
+      }
+      for(let i=-3;i<=3;i++) twig(0,-.056,0,i*.353,range(.192,.28),.016,depth)
+    },plantMat,true)
+  }
+  const fans=[gorgonian(3),gorgonian(lite?4:6)]
   const grass=model((rings,pt,idx)=>{
-    for(let k=0;k<9;k++) {
-      const a=k*2.39, h=range(.53,1.17), d=range(.12,.52)
-      for(let j=0;j<=5;j++) {
-        const t=j/5, w=.064*(.1+sin(t*3.13)), r=t*d+.07
-        const x=cos(a)*r+.056*sin(t*7+a), z=sin(a)*r, y=h*t-.08
-        const i=pt(x-w*sin(a),y,z+w*cos(a),.28+t)
-        pt(x+w*sin(a),y,z-w*cos(a),.2+t*.8)
+    for(let k=0;k<11;k++) {
+      const a=k*2.39,h=range(.37,1.1),d=range(.06,.68)
+      for(let j=0;j<=4;j++) {
+        const t=j/4,w=range(.024,.058)*(.04+sin(t*3.13)),r=t*d+.068
+        const x=cos(a)*r+.091*sin(t*5+a),z=sin(a)*r,y=h*t-.14
+        const i=pt(x-w*sin(a),y,z+w*cos(a),.064+t)
+        pt(x+w*sin(a),y,z-w*cos(a),.068+t*.68)
         if(j)idx.push(i-2,i-1,i,i,i-1,i+1)
       }
     }
   },plantMat,true)
-  const shadowMat = new T.MeshBasicMaterial({transparent:true,opacity:.64,depthWrite:false,
-    color:0x001623,side:T.DoubleSide,alphaMap:map((x,z)=>{
-      const a = 255*pow(max(0,1-((x-128)**2+(z-128)**2)/16384),2)
-      return [a,a,a]
-    })})
-  const shadow = model((rings,pt,idx)=>{
-    pt(-1,0,-1,1,0,0); pt(1,0,-1,1,1,0); pt(-1,0,1,1,0,1); pt(1,0,1,1,1,1)
-    idx.push(0,2,1,1,2,3)
-  },shadowMat)
-
+  // Colonies live in patches of a species and colour, with occasional
+  // contrasting sponges or fans occupying the shaded margins.
   seed = 88155+19*site
-  function place(model,x,y,z,w,h,d,yaw,color,slope=0) {
+  function place(model,x,y,z,w,h,d,yaw,color,slope=0,light=1) {
     const matrix = new T.Matrix4().compose(
       new V(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(0,yaw,slope,'YXZ')), new V(w,h,d))
-    model.items.push({matrix,color:new T.Color('#'+color).multiplyScalar(range(.83,1.17))})
+    model.items.push({matrix,color:new T.Color('#'+color).multiplyScalar(light*range(.8,1.14))})
   }
+  // The crevices cast short shadows into neighbouring colonies.
   const flora = [
-    [plate,'ff774b f74838 f83655 fa8f46 f55664 ff9b34','ffb640 d2b274 69c5ef f5e6ae','cc8748 b0c585 fea344'],
-    [antler,'ff9960 f7d5a5 ea6375 d890db f79482','ffb74c 96b7ff 368ae8 f0d79d','ffa855 c0a58c 939fca'],
-    [tubes,'ffb220 ff5315 b77bf9','ffc02f 538fff 9292ff','ff9b23 df5128 af75fe'],
-    [fan,'f51152 f15493 c447ee ff3d22','e165ff f8ae28 4b64f9','9e55c3 dfa947 c2a3ed'],
-    [brain,'a6c45f ffd37a d8bc71','d9c584 aabb51 afd897','9aa969 ceaf78 89beaf'],
-    [grass,'88ab43 1cad80 42916e','4aa778 96af4f 3ba99c','96ab69 b09c43 65996c']
+    [tables,'e28c59 d98f68 c58467 e47457 c89b64 e67451','ce9862 c19471 a3976c','a98553 b5956d'],
+    [branches,'ceb274 efdbb8 ad8361 a57b92 d8927a d39359','bea275 a19889 9d845a','a58d63 b4a388 8a8189'],
+    [[vase,vase],'be5a25 b64125 804a43','bb7730 8d5943','b6693c a14625 754463'],
+    [fans,'ea422c f7642d c72f53 db6666 e4442f','a9713d b9554b a38564','9b657f a4824f b092a0'],
+    [[brain,brain],'888345 b3995f 82704a','a48c54 ac9a67','7a8347 9a905a'],
+    [[grass,grass],'4d6238 717139 68662e','696436 516643','667240 5c643a']
   ].map(arr=>[arr[0],arr[site+1].split(' ')])
-  const mix = [[0,0,1,1,1,2,3,4,5,5],[0,0,1,1,1,1,2,3,4,4,5],[0,1,2,2,2,3,3,4,5,5,5]][site]
-  function growth(kind,x,y,z,size,yaw,forceColor) {
+  const mix = [[0,0,0,1,1,1,1,2,3,4,4,5],[0,0,1,1,1,1,2,3,4,4,5],[0,1,2,2,3,3,4,4,5,5]][site]
+  function growth(kind,x,y,z,size,yaw,high,color,light=1) {
     const [shape,palette]=flora[kind]
-    const w = size*(kind===0?.92:1)
-    place(shape,x,y,z,w,size*range(.8,1.22),w*range(.7,1),yaw,forceColor||pick(palette),range(-.17,.17))
+    const w=size*[1.04,1,.75,.93,.95,.77][kind]
+    const h=size*[.84,.93,.83,1,.98,.92][kind]
+    place(shape[high?1:0],x,y,z,w,h*range(.79,1.2),w*range(.67,1),yaw,
+      color||pick(palette),range(-.17,.17),light)
   }
-  // Root each colony on the actual irregular surface of the boulder.
   const obstacles=reef.userData.obstacles=[]
-  const rocks=boulders.map(b=>new T.Mesh(b.geo,b.mat))
-  const ray = new T.Raycaster()
-  function rock(x,z,w,h,d,lod,amount) {
-    const y=floorY(x,z)
-    if(w>.43)obstacles.push({x,y,z,w:w*1.14+.26,h:h+.53})
-    const rot=rnd()*circle
-    place(boulders[lod?1:0],x,y-.08,z,w,h,d,rot,pick(['77896b','436e61','507952','576755','809474','306150']))
-    place(shadow,x,y+.055,z,w*1.95,1,d*1.95,rot,'ffffff')
-    const family=pick(mix)
+  function rock(x,z,w,h,level,amount) {
+    const y=floorY(x,z)-.13, rot=rnd()*circle, d=w*range(.77,1.04)
+    const b=level?boulders[2]:pick([boulders[0],boulders[1]])
+    if(w>.45)obstacles.push({x,y,z,w:w*1.14+.24,h:h+.51})
+    place(b,x,y,z,w,h,d,rot,pick(['d6bf9e','e0d1b3','c7ba9c','b7c3a0','e6dcc4']))
+    const family=pick(mix),tint=pick(flora[family][1])
     for(let i=0;i<amount;i++) {
-      const r=.99*sqrt((i+.6)/amount), a=i*2.4+rot
-      const k=rnd()<.33?family:pick(mix)
-      const dir = new V(r*cos(a),sqrt(1-r*r),r*sin(a))
-      ray.set(dir.clone().multiplyScalar(2),dir.negate())
-      const hit = ray.intersectObject(rocks[lod?1:0],false)[0]
-      if(!hit) continue
-      const ox=hit.point.x*w,oz=hit.point.z*d
-      const s=range(.46,1.05)*Math.min(1.17,w*.77)*(k===4?.54:k===3?1.32:1)
-      const px=x+ox*cos(rot)+oz*sin(rot), pz=z+oz*cos(rot)-ox*sin(rot)
-      const py=y+h*hit.point.y-.08-s*(k===4?.16:.015)
-      const yaw=k===3?range(-.79,.79):a
-      growth(k,px,py,pz,s,yaw)
+      const t=(i+.6)/amount, u=(i*.618034+rot)%1
+      const v=.51+.485*(1-sqrt(t))
+      const q = b.root(u,v)
+      const ox=q.x*w,oz=q.z*d
+      const px=x+ox*cos(rot)+oz*sin(rot),pz=z+oz*cos(rot)-ox*sin(rot)
+      const slope=q.y
+      let k=rnd()<.33?family:pick(mix)
+      if(slope<.44) k=pick([0,1,1,2,3,3,4,5])
+      const s=range(.56,1.21)*Math.min(1.09,w*.74)*[.92,.85,.82,1.17,.73,.6][k]
+      const py=y+h*q.y-s*(k===4?.13:.075)
+      if(py<floorY(px,pz)-.02)continue
+      const yaw=k===3?range(-.98,.98):u*circle-rot
+      const high=!level && s>(lite?.87:.58) && Math.abs(px)<6.2 && pz<2.1 && pz>-9
+      const c=k===family?(rnd()<.81?tint:undefined):undefined
+      const ambient=(.94+.74*slope)*(k===3||k===1||k===2?1.84:1.)
+      growth(k,px,py,pz,s,yaw,high,c,ambient)
+      if(!level && w>(lite?2.16:1.18) && pz<2 && pz>-13 && Math.abs(px)<8 && slope>.18){
+        // Smaller offshoots give the reef a broken silhouette on all sides.
+        const side=range(-.45,.45)
+        const sx=px+.43*s*Math.sin(yaw+side),sz=pz-.43*s*Math.cos(yaw+side)
+        const kind=k===3?1:k===4?0:k===0?1:k
+        growth(kind,sx,py-.085,sz,s*range(.48,.82),yaw+1.6,false,c,ambient)
+        place(boulders[2],px,py-s*.24,pz,s*.64,s*.31,s*.57,yaw,'e0cba0')
+      }
+      if(high&&k===0&&slope<.73&&rnd()<.52){
+        // Shelves overlap in shingled bands along the face of the wall.
+        growth(k,px,py-.146*s,pz,s*1.16,yaw+.33,false,c,ambient*.73)
+      }
     }
   }
   function garden(x,z,w,h,level) {
-    const n=lite?4:[7,5,4][level]
-    rock(x,z,w,h,w*.92,level,lite?[12,6,2][level]:[23,8,2][level])
+    const n=lite?(level?2:3):[6,5,3][level]
+    const density=(site===0?1.18:.85)*(level?.72:1)
+    rock(x,z,w,h,level,Math.round((lite?[19,5,0]:[34,9,1])[level]*density))
     for(let i=0; i<n; i++) {
       const a=circle*(i+.33)/n + range(-.28,.28)
-      const r=w*range(.9,1.37), scale=w*range(.36,.71)
-      rock(x+cos(a)*r,z+sin(a)*r,scale,h*range(.22,.72),scale*.88,level,[5,1,0][level])
+      const r=w*range(.79,1.13), scale=w*range(.32,.68)
+      const xx=x+cos(a)*r
+      const l=level||i%2
+      rock(xx,z+sin(a)*r,scale,h*range(.28,.71),l,(lite?[4,1,0]:[9,3,0])[l])
     }
   }
-  for(const sign of [-1,1]) {
-    garden(4.75*sign,4.35+site*sign*.4,1.72,2.41,0)
-    garden((6.3+site*.78)*sign,.17-site,2.27,site===1?2.45:sign===1?3.5:3.98,0)
-    garden((8.7-site*.7)*sign,-5-site,2.84,site===1?2.8:range(3.2,5.1),0)
-    garden(5.1*sign,-7.2,1.75,2,1)
-    garden(4.55*sign,9,1.62,1.88,1)
-    garden(10.7*sign,6,2.75,4.5,1)
-    for(const [x,z,s] of [[3.25,.9,1.32],[3.03,3.4,1.12],[2.9,5.3,.77],[4,-2,1.24],[3,-5,.65]]) {
-      rock(x*sign,z,s,s*range(.9,1.36),s,0,8)
+
+  // Raja Ampat has a high, densely colonised drop-off east of the channel.
+  // Baa and Exuma open onto broad sandy clearings for the pelagic species.
+  if(site===0){
+    garden(6.85,-2.65,2.18,5.25,0)
+    garden(6.62,-5.7,2.46,6.88,0)
+    garden(5.5,-9.6,2.91,6.13,0)
+    garden(6.5,-13.7,3.8,5.5,1)
+    rock(4.37,-3.74,1.32,4.46,0,lite?23:47)
+    rock(3.66,-6.8,1.41,4.88,0,lite?19:36)
+    rock(2.42,-9.7,1.2,3.96,0,lite?12:21)
+    garden(-6.9,-4.75,2.37,4.15,0)
+    garden(-4.4,-9.4,2.28,3.65,1)
+    garden(-7.3,-11.9,3.1,5.61,1)
+    for(const sign of [-1,1]){
+      rock(3.83*sign,-.91,1.28,2.27,0,lite?9:18)
+      rock(3.03*sign,2.4,1.01,2.35,0,lite?6:11)
+      rock(3.75*sign,4.2,1.36,2.24,0,lite?8:15)
+      rock(2.89*sign,-5.04,.93,1.18,1,7)
+    }
+  }else{
+    for(const sign of [-1,1]){
+      garden(9.2*sign,-6.8,3.16,site===1?3.5:4.7,0)
+      garden(6.4*sign,-10.85,2.75,site===1?2.45:3.34,0)
+      garden(5.62*sign,-4,1.88,site===1?1.86:2.72,0)
+      garden(9.46*sign,-15.08,3.33,4.3,1)
     }
   }
-  for(let i=0;i<(lite?11:38);i++) {
-    const a=2.39996*i+site*.96, d=sqrt(i*31+201)
+  for(const sign of [-1,1]){
+    const x=site===0?5.15:6.42
+    garden(x*sign,1.47,1.93,site===0?3.67:2.41,0)
+    garden((x+.73)*sign,5.36,2.32,site===1?2.34:3.37,1)
+    garden(4.5*sign,9,1.55,1.77,1)
+    garden(10.47*sign,5.6,2.91,4.3,1)
+  }
+  for(let i=0;i<(lite?9:38);i++) {
+    const a=2.39996*i+site*.96,d=sqrt(i*31+228)
     if(abs(cos(a)*d)<3.6 && sin(a)<0) continue
     garden(cos(a)*d,sin(a)*d,range(1.78,4.36),range(1.83,6.97),i<10?1:2)
   }
-  for(let i=0;i<100;i++){
-    const x=pick([-1,1])*range(1.3,8),z=range(-9,8),w=range(.06,.38)
+  // Rubble and short algae soften the transition from reef to sand.
+  for(let i=0;i<(lite?95:220);i++){
+    const x=pick([-1,1])*range(site===0?1.21:2.89,8),z=range(-12,8),w=range(.047,.395)
     const y=floorY(x,z)
-    place(boulders[1],x,y,z,w,.73*w,w*.9,rnd()*circle,'7f9684')
-    if(rnd()<.46)growth(5,x,y,z,w*1.8,rnd()*circle)
+    place(boulders[2],x,y,z,w,.73*w,w*.9,rnd()*circle,'d6ceae')
+    if(rnd()<.44)growth(5,x,y,z,w*1.69,rnd()*circle,false)
   }
-  // Soft corals on the outer lip catch the light as the diver swims by.
-  for (const sign of [-1,1]) {
-    const x=sign===1?2.88:-3.24,z=sign===1?2.45:3.74
-    const y=floorY(x,z)
-    obstacles.push({x,y,z,w:1.04,h:2.33})
-    place(boulders[0],x,y,z,.74,1.96,.81,sign*1.6,'4e755a')
-    growth(3,x,y+1.86,z,(site===1?1.27:2.08)*(sign>0?1:1.13),.46*sign,
-      site===0&&sign<0?'ff50a4':pick(flora[3][1]))
-    growth(3,x,y+1.82,z+.14,1.3,-.67*sign)
-    growth(2,x,y+1.75,z+.19,.87,-.33*sign,
-      site===0&&sign<0?'ffae24':pick(flora[2][1]))
-    for(let i=0;i<18;i++) {
-      const xx=sign*range(1.43,2.52),zz=range(-7,4.35)
-      const s=range(.14,.46)
-      for(let j=0;j<4;j++) {
-        const px=xx+range(-.33,.33),pz=zz+range(-.33,.33)
-        growth(5,px,floorY(px,pz),pz,s*range(.6,1.3),rnd()*circle)
+  // Tufts of small corals in the shallows around the channel.
+  if(site===0){
+    for(const [x,z,r,h] of [[3.71,-1.47,.84,3.35],[4.36,-.92,.94,3.74],[-3.4,-3.87,.93,2.72]]){
+      const y=floorY(x,z)
+      obstacles.push({x,y,z,w:r+.31,h:h+.47})
+      place(boulders[0],x,y,z,r,h,r,1.16,'ded1ac')
+      for(let j=0;j<(lite?10:17);j++){
+        const a=j*2.39996,rr=.84*r*sqrt(j/19),px=x+rr*cos(a),pz=z+rr*sin(a)
+        const py=y+h*(1-.38*rr*rr)-.19
+        const kind=j%4===0?3:j%3===0?2:1
+        growth(kind,px,py,pz,range(.43,.88)*(kind===3?1.62:1),range(-.9,.9),!lite,
+          pick(kind===3?['ef5b32','d93628','d45035']:kind===2?['ff972d','f48730']:['f8d59b','d98269','ff8878']),2.1)
       }
     }
   }
@@ -282,7 +378,7 @@ export function createReef(site, floorY, lite=false) {
   reef.userData.animate=t=>{
     for(const {mesh,items} of animated) {
       items.forEach(({matrix},i)=>{
-        bend.makeRotationZ(.094*sin(t*1.14+i*2.317)+.048*sin(t*.71))
+        bend.makeRotationZ(.031*sin(t*1.14+i*2.317)+.023*sin(t*.71))
         bend.premultiply(matrix)
         mesh.setMatrixAt(i,bend)
       })

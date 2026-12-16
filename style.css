@@ -54,3 +54,14 @@ footer{bottom:calc(10.3vh + max(4px,env(safe-area-inset-bottom)))}.globe,.arrows
 @media(min-aspect-ratio:5/4) and (min-height:601px){article{top:48.2%}.sea0{object-position:49% 45%}h1{font-size:min(7.26vw,11.8vh)}#haze{background:linear-gradient(180deg,#00111fad,transparent 21%,transparent 50%,#00101f33 65%,#000f1edf 100%),linear-gradient(90deg,#0012268f,transparent 61%)}}
 @media(min-aspect-ratio:4/5) and (max-aspect-ratio:5/4) and (min-width:771px){.back{height:92%}.sea{object-position:56% 45%}article{top:51%}#haze{background:linear-gradient(180deg,#00111fc2,transparent 25%,#01162a33 50%,#031525 92%),linear-gradient(90deg,#0012268f,transparent 61%)}}
 @media(max-height:685px) and (orientation:portrait){article{top:33%}.actions{margin-top:1.6vh}.chooser .eyebrow{display:none}.actions button,.actions .primary{font-size:12px}.card{max-height:10vh}footer{bottom:calc(65px + 2.8vh)}}
+
+/* Keep a single control available to leave the unobstructed view on touch. */
+.dive.cinema :is(.hudbottom,.shade,#reticle,.hudtop>.glass,.place,.hudtop .tools button:not([data-a=cinema])){display:none}
+.dive.cinema .hudtop {justify-content:flex-end}
+.dive.cinema [data-a=cinema]{opacity:.25;background:none;border-color:transparent}
+.dive.cinema [data-a=cinema]:is(:focus-visible,:hover){opacity:1}
+@media(max-width:365px) {
+  .hudtop .tools{gap:4px}
+  .hudtop .tools .round{width:34px;height:34px}
+  .hudtop .place strong{font-size:15px}
+}

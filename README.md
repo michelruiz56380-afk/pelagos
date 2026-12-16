@@ -4,6 +4,14 @@ Jeu d’exploration sous-marine en 3D pour navigateur. Choisis ton matériel, pl
 
 ![Tortue à Raja Ampat, visuel du menu](assets/0.jpg)
 
+## Essai du rendu sous-marin
+
+En plongée, le bouton en forme d’œil ou la touche C masquent les commandes. Réutilise le bouton ou la touche pour rétablir les commandes. La caméra suit la faune dès l’immersion. Tu peux reprendre la main à tout instant. Le déplacement reste limité à la zone de plongée.
+
+Le rendu combine une géométrie animée en temps réel, un éclairage directionnel et des ombres portées. Deux textures générées par IA servent de référence pour la lumière de la surface et pour le calcaire du récif. Les animaux, les colonies, le sable et les bancs de poissons sont modélisés dans le moteur. Le décor est une interprétation visuelle des sites.
+
+Un ordinateur avec accélération graphique permet d’évaluer la mise au point et les ombres mobiles. La résolution d’affichage s’ajuste selon la cadence. Le rendu logiciel utilise une variante allégée avec ombres fixes sur le récif, sans effets optiques de profondeur. Le bouton photo conserve la résolution maximale du profil actif.
+
 ## Atlas des sites
 
 [Ouvrir la carte du monde](https://pelago-diving.netlify.app/#atlas) pour découvrir les 50 fiches, réparties en 7 régions et 10 familles de milieux. La recherche accepte un site, un pays ou une espèce. L’onglet Priorités reprend les dix sites retenus pour le développement. Le marque-page de chaque fiche l’ajoute aux favoris du carnet sur ce navigateur. L’onglet Plongées 3D donne accès aux trois décors jouables.
@@ -35,7 +43,7 @@ Le site suit la branche `main`. Laisse le répertoire de base à la racine du d�
 
 Le script `build.cjs` assemble le jeu, ses polices, ses images et ses sons dans un seul fichier HTML. Il enregistre également une copie dans `public/index.html`. Le code de l’interface se trouve dans `app.js` et `style.css`.
 
-Le moteur WebGL 2 et les déplacements sont dans ocean.js. Les modèles et animations sont dans fauna.js, manta.js, shark.js et reef.js. Le journal utilise IndexedDB pour les médias, localStorage pour les plongées et les préférences. L’interface, le monde et la bande-son sont livrés localement, sans collecte ni serveur de données. Le fond de carte est issu de Natural Earth via world-atlas. Voir Licences.txt pour les composants.
+Le moteur WebGL 2 et les déplacements sont dans ocean.js. Les modules water.js et lens.js gèrent la lumière et la mise au point. Les modèles et animations sont dans fauna.js, manta.js, shark.js, shoals.js, reef.js et seabed.js. Le journal utilise IndexedDB pour les médias, localStorage pour les plongées et les préférences. L’interface, le monde et la bande-son sont livrés localement, sans collecte ni serveur de données. Le fond de carte est issu de Natural Earth via world-atlas. Voir Licences.txt pour les composants.
 
 ## Test et fabrication des supports
 
@@ -49,7 +57,7 @@ Pour reproduire les montages, lancer les commandes suivantes dans leur ordre. Le
 python soundtrack.py
 python mix.py
 mkdir -p /tmp/frames
-node_modules/.bin/esbuild render.js --bundle --outfile=/tmp/render.js
+node_modules/.bin/esbuild render.js --bundle --loader:.jpg=dataurl --outfile=/tmp/render.js
 node shot.cjs full
 node titles.cjs
 node hud.cjs
@@ -57,7 +65,7 @@ python montage.py
 node vision.cjs
 ```
 
-La création des bancs de poissons comporte une part aléatoire. Leurs positions exactes changent à chaque rendu.
+La position initiale des poissons est reproductible pour chaque site. La répartition des particules en suspension varie à chaque immersion.
 
 Les fichiers exportés sont exclus du dépôt. Pour préparer la page locale de téléchargement, exécuter ces commandes après le rendu des vidéos, avec les utilitaires zip et ImageMagick.
 

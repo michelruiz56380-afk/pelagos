@@ -2,6 +2,7 @@ import {ico,logo} from './icons'
 import {globe} from './atlas'
 import {createCatalogue,favoritesLink,atlasSize} from './catalogue'
 import {makeOcean} from './ocean'
+import {loadWater} from './water'
 import {WebGLRenderer} from 'three'
 import bg0 from './assets/0.jpg'
 import bg1 from './assets/1.jpg'
@@ -121,7 +122,7 @@ function hud(){
   main.innerHTML=`<div class="dive"><div id="view"></div><div class="shade"></div>
   <div class="hudtop"><button data-a="end" class="glass">${ico('ArrowLeft',18)}<span>Remonter</span></button>
   <div class="place"><strong>${s.place}</strong><small id="meter">Immersion</small></div>
-  <div class="tools">${audio()}${btn('help','HelpCircle','Commandes')}</div></div>
+  <div class="tools">${audio()}${btn('cinema','Eye','Masquer les commandes · C')}${btn('help','HelpCircle','Commandes')}</div></div>
   <div id="reticle"><i></i><i></i><i></i><i></i></div>
   <div id="record" hidden></div>
   <div class="hudbottom"><div class="movement"><div class="stick" aria-label="Joystick"><i></i></div><div class="depth">${btn('up','ChevronUp','Monter · Espace')}${btn('down','ChevronDown','Descendre · Maj')}</div></div>
@@ -132,13 +133,17 @@ function hud(){
   $('#view').append(renderer.domElement)
   renderer.domElement.style.touchAction='none'
 }
-function resize(){
+// Reduce only live resolution when a device misses its frame budget.
+// Stills are always captured at the original sensor resolution.
+let liveScale=1,frames=0,seconds=0
+function resize(still=false){
   if(!ocean||video)return
   let w=innerWidth,h=innerHeight
   if(portrait){w=Math.min(w,h*9/16);h=w*16/9}
   const el=renderer.domElement
   el.style.width=w+'px';el.style.height=h+'px'
-  const scale=(lite?Math.min(660,Math.max(w,h)):1920)/Math.max(w,h)
+  const maxSide=lite?Math.min(720,Math.max(w,h)):matchMedia('(pointer: coarse)').matches?1440:1920
+  const scale=maxSide*(still===true?1:liveScale)/Math.max(w,h)
   ocean.resize(Math.round(w*scale/2)*2,Math.round(h*scale/2)*2,zoom)
 }
 function tick(now){
@@ -146,6 +151,16 @@ function tick(now){
   const delta=Math.max(0,(now-prev)/1000),dt=Math.min(.25,delta)
   prev=now
   if(!paused){
+    if(!video && delta>0 && !document.hidden) {
+      seconds+=delta
+      frames++
+      if(frames>=(lite?5:42)){
+        const frameTime=seconds/frames
+        const next=frameTime>.043?Math.max(.60,liveScale-.14):frameTime<.022?Math.min(1,liveScale+.08):liveScale
+        if(next!==liveScale){liveScale=next;resize()}
+        frames=seconds=0
+      }
+    }
     elapsed+=delta;ocean.update(dt)
     session.length=elapsed;session.depth=Math.max(session.depth,ocean.depth)
     $('#meter').textContent=ocean.depth.toFixed(1)+' m  ·  '+time(elapsed)
@@ -161,16 +176,19 @@ async function dive(){
   await new Promise(r=>setTimeout(r,120))
   if(id!==loadId)return
   try{
+    await loadWater()
+    if(id!==loadId)return
     if(!renderer){
       const ctx=document.createElement('canvas').getContext('webgl2')
       if(!ctx)throw Error('WebGL 2')
       const ext=ctx.getExtension('WEBGL_debug_renderer_info')
       lite=/swiftshader|llvmpipe|software/i.test(ext?ctx.getParameter(ext.UNMASKED_RENDERER_WEBGL):'')
       ctx.getExtension('WEBGL_lose_context')?.loseContext()
-      renderer=new WebGLRenderer({antialias:!lite,preserveDrawingBuffer:true,powerPreference:'high-performance'})
+      renderer=new WebGLRenderer({antialias:false,preserveDrawingBuffer:true,powerPreference:'high-performance'})
     }
     ocean=makeOcean(renderer,site,kit,lite)
     zoom=1;elapsed=0;portrait=false;paused=false
+    liveScale=lite?.86:1;frames=seconds=0
     hud();resize();ocean.update(0)
     started=Date.now();session={id:started,site,depth:ocean.depth,length:0}
     logs.unshift(session);put('logs',logs)
@@ -194,7 +212,7 @@ function end(){
 }
 function help(){
   modal(`${close()}<div class="eyebrow">Immersion</div><h2>Commandes</h2><p>Suis la faune ou déplace-toi librement. Le bouton 1× règle le zoom. Cadre l’animal et prends une photo pour le retrouver dans ton carnet.</p>
-  <dl>${[['Regarder','Glisser sur l’image'],['Nager','Joystick · ZQSD / WASD'],['Monter / descendre','Chevrons · Espace / Maj'],['Suivre la faune','Viseur · F'],['Photographier','Déclencheur · P'],['Filmer 15 s max.','Caméra · V'],['Format vertical','Icône téléphone'],['Remonter','Échap']].map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl><small>Ce jeu d’exploration ne simule pas les procédures de plongée réelles.</small>`)
+  <dl>${[['Regarder','Glisser sur l’image'],['Nager','Joystick · ZQSD / WASD'],['Monter / descendre','Chevrons · Espace / Maj'],['Suivre la faune','Viseur · F'],['Masquer les commandes','Œil · C'],['Photographier','Déclencheur · P'],['Filmer 15 s max.','Caméra · V'],['Format vertical','Icône téléphone'],['Remonter','Échap']].map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl><small>Ce jeu d’exploration ne simule pas les procédures de plongée réelles.</small>`)
 }
 function clear(){
   if(!ocean)return
@@ -239,7 +257,9 @@ function photo(){
   if(!ocean||paused||video)return
   const m=snapshot()
   if(sound){shutterSound.currentTime=0;shutterSound.play().catch(()=>{})}
+  if(liveScale<1){resize(true);ocean.update(0)}
   renderer.domElement.toBlob(blob=>save(m,blob),'image/jpeg',.965)
+  if(liveScale<1)resize()
   $('.flash').animate([{opacity:.74},{opacity:0}],{duration:270})
 }
 function stop(){if(video?.state==='recording')video.stop()}
@@ -291,6 +311,14 @@ function action(a){
   if(a==='photo')photo()
   if(a==='movie')movie()
   if(a==='help'){clear();help()}
+  if(a==='cinema'&&ocean){
+    const hidden=$('.dive').classList.toggle('cinema')
+    const eye=$('[data-a=cinema]')
+    eye.setAttribute('aria-pressed',hidden)
+    eye.title=hidden?'Afficher les commandes · C':'Masquer les commandes · C'
+    eye.setAttribute('aria-label',eye.title)
+    if(hidden){clear();$('#toast').className=''}
+  }
   if(a==='follow')ocean.follow=!ocean.follow
   if(a==='end')end()
   if(a==='portrait'){portrait=!portrait;$('[data-a=portrait]').classList.toggle('active',portrait);resize();toast(portrait?'Cadre vertical · 9:16':'Cadre plein écran')}
@@ -322,6 +350,7 @@ document.onkeydown=e=>{
   if(e.code==='KeyP')photo()
   if(e.code==='KeyV')movie()
   if(e.code==='KeyF')action('follow')
+  if(e.code==='KeyC')action('cinema')
 }
 document.onkeyup=e=>{if(ocean)ocean.keys[e.code]=false}
 
