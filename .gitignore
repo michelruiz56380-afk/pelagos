@@ -1,0 +1,20 @@
+node_modules/
+.env
+.env.*
+*.log
+.DS_Store
+
+# Assemblage du jeu
+/Pelagos.html
+/public/index.html
+
+# Exports de production
+/Pelagos*.zip
+/Pelagos*.mp4
+/Pelagos*.pdf
+/Pelagos-couverture-*.jpg
+/*.wav
+/public/videos/*.mp4
+/public/videos/*.zip
+/public/videos/*.jpg
+__pycache__/

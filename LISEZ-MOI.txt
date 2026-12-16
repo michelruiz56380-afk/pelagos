@@ -1,0 +1,21 @@
+PELAGOS    /    Prototype jouable
+
+Ouvre Pelagos.html avec un navigateur récent compatible WebGL 2, de préférence sur un ordinateur avec accélération graphique. Le fichier contient le jeu et ses ressources. Si ton appareil ouvre seulement un aperçu du fichier, utilise la version hébergée. Les réglages de confidentialité de certains navigateurs peuvent limiter la sauvegarde locale.
+
+ESSAI EN TROIS MINUTES
+
+1. Choisis Raja Ampat et lance la plongée. Au départ, la caméra suit la tortue. Déplace la souris en gardant le bouton enfoncé, ou glisse le doigt sur le paysage. Le déplacement et la rotation libèrent la caméra.
+2. Nage avec ZQSD, WASD, les flèches ou le joystick. Espace et Maj servent à monter et descendre. Sur écran tactile, utilise les chevrons. F et le bouton viseur permettent de suivre à nouveau l’animal.
+3. Déclenche avec P ou le bouton blanc. V commence et termine un clip silencieux de 15 secondes maximum. Le téléphone bascule en 9:16. Le bouton 1× change le zoom. Les originaux ne contiennent pas l’interface.
+4. Appuie sur Remonter, puis ouvre le carnet. Clique sur la miniature puis sur Télécharger. Les vidéos sont enregistrées au format MP4 ou WebM selon le navigateur. Les captures restent dans le stockage local du navigateur, sans sauvegarde en ligne. Télécharge les souvenirs à conserver.
+5. Équipe les palmes Carbone pour accélérer et le Dôme Pro pour zoomer jusqu’à 3×. Ouvre la carte et rends visite à la raie manta puis au requin.
+
+Les trois décors 3D sont des évocations artistiques. Les valeurs de profondeur, de visibilité et de température sont indicatives dans le jeu. Ce prototype ne constitue pas un outil de préparation de plongée.
+
+DIFFUSION
+
+Pelagos-horizontal.mp4 et Pelagos-vertical.mp4 sont deux montages du même jeu. Les prises 3D ont été calculées image par image. Les cadrages, les transitions, la présentation du carnet et le son ont été travaillés pour la publicité. La fluidité en temps réel dépend du matériel. Les visuels du menu sont générés par IA. La bande-son et les bruitages sont synthétisés. Pelagos est un nom de travail dont la disponibilité commerciale reste à vérifier.
+
+Suggestion de légende
+
+J’ai voulu transformer ma passion pour la plongée en jeu vidéo. Dans Pelagos, tu pars avec un appareil photo et tu reviens avec ton propre carnet de plongée. Trois destinations sont déjà jouables. J’aimerais en ouvrir soixante. Quel spot aimerais-tu explorer en premier ?

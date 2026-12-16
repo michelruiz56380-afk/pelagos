@@ -1,0 +1,56 @@
+# Pelagos
+
+Jeu d’exploration sous-marine en 3D pour navigateur. Choisis ton matériel, plonge à Raja Ampat, dans l’atoll de Baa ou à Exuma, puis conserve tes photos et vidéos dans un carnet local.
+
+![Tortue à Raja Ampat, visuel du menu](assets/0.jpg)
+
+## Démarrage rapide
+
+Utilise Node.js 22 ou 24 avec npm. Depuis un terminal, exécute les commandes suivantes.
+
+```sh
+git clone https://github.com/michelruiz56380-afk/pelagos.git
+cd pelagos
+npm ci
+npm run build
+```
+
+Ouvre `Pelagos.html` dans un navigateur compatible WebGL 2 ou lance `npm start` avec Python 3 et rends-toi sur [localhost:3000](http://localhost:3000). Relance `npm run build` après chaque modification des sources.
+
+Pour nager, utilise ZQSD, WASD ou le joystick. Appuie sur F pour suivre un animal, P pour le photographier et V pour filmer. Consulte le [guide de jeu](LISEZ-MOI.txt) pour les commandes complètes et les formats d’export.
+
+## Architecture
+
+Le script `build.cjs` assemble le jeu, ses polices, ses images et ses sons dans un seul fichier HTML. Il enregistre également une copie dans `public/index.html`. Le code de l’interface se trouve dans `app.js` et `style.css`.
+
+Le moteur WebGL 2 et les déplacements sont dans ocean.js. Les modèles et animations sont dans fauna.js, manta.js, shark.js et reef.js. Le journal utilise IndexedDB pour les médias, localStorage pour les plongées et les préférences. L’interface, le monde et la bande-son sont livrés localement, sans collecte ni serveur de données. Le fond de carte est issu de Natural Earth via world-atlas. Voir Licences.txt pour les composants.
+
+## Test et fabrication des supports
+
+Les scripts de production ciblent Linux avec Chromium dans /usr/bin/chromium, Playwright pour Node, FFmpeg et Python avec NumPy, Pillow et SciPy. Installer Playwright avec `npm install --no-save playwright`. Les scripts utilisent /tmp pour les rendus intermédiaires. Depuis la racine du projet, serveur de jeu lancé, `npm test` vérifie les trois plongées, le carnet et le téléchargement.
+
+Pour reproduire les montages, lancer les commandes suivantes dans leur ordre. Le rendu peut prendre plusieurs minutes selon le matériel.
+
+```sh
+python soundtrack.py
+python mix.py
+mkdir -p /tmp/frames
+node_modules/.bin/esbuild render.js --bundle --outfile=/tmp/render.js
+node shot.cjs full
+node titles.cjs
+node hud.cjs
+python montage.py
+node vision.cjs
+```
+
+La création des bancs de poissons comporte une part aléatoire. Leurs positions exactes changent à chaque rendu.
+
+Les fichiers exportés sont exclus du dépôt. Pour préparer la page locale de téléchargement, exécuter ces commandes après le rendu des vidéos, avec les utilitaires zip et ImageMagick.
+
+```sh
+cp Pelagos-horizontal.mp4 Pelagos-vertical.mp4 public/videos/
+zip -0 public/videos/Pelagos-videos.zip Pelagos-horizontal.mp4 Pelagos-vertical.mp4
+convert /tmp/reel0end.png -quality 95 public/videos/Pelagos-couverture-horizontale.jpg
+```
+
+La page se trouve à [localhost:3000/videos/](http://localhost:3000/videos/). Pour envoyer les fichiers en pièces jointes HTTP, arrêter le serveur de développement et lancer `python downloads.py` sur le même port.
