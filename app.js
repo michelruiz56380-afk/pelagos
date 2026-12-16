@@ -134,7 +134,7 @@ function hud(){
   renderer.domElement.style.touchAction='none'
 }
 // Reduce only live resolution when a device misses its frame budget.
-// Stills are always captured at the original sensor resolution.
+// Captures use the full resolution of the chosen graphics profile.
 let liveScale=1,frames=0,seconds=0
 function resize(still=false){
   if(!ocean||video)return
@@ -142,7 +142,7 @@ function resize(still=false){
   if(portrait){w=Math.min(w,h*9/16);h=w*16/9}
   const el=renderer.domElement
   el.style.width=w+'px';el.style.height=h+'px'
-  const maxSide=lite?Math.min(720,Math.max(w,h)):matchMedia('(pointer: coarse)').matches?1440:1920
+  const maxSide=lite?720:matchMedia('(pointer: coarse)').matches?1440:1920
   const scale=maxSide*(still===true?1:liveScale)/Math.max(w,h)
   ocean.resize(Math.round(w*scale/2)*2,Math.round(h*scale/2)*2,zoom)
 }
@@ -267,6 +267,7 @@ function movie(){
   if(paused)return
   if(video){stop();return}
   try{
+    if(liveScale<1){resize(true);ocean.update(0)}
     const c=renderer.domElement,m=snapshot(true),data=[]
     const type=['video/mp4;codecs=avc1.42E01E','video/mp4','video/webm;codecs=vp9','video/webm'].find(t=>MediaRecorder.isTypeSupported(t))
     let stream=c.captureStream(30)
@@ -285,7 +286,7 @@ function movie(){
     $('.movie').innerHTML=ico('Square',21);$('.movie').classList.add('red');$('#record').hidden=false
     all('[data-a=zoom],[data-a=portrait],.last,[data-a=help],.shutter').forEach(x=>x.disabled=true)
     setTimeout(()=>{if(rec.state==='recording')rec.stop()},15000)
-  }catch{toast('Vidéo indisponible dans ce navigateur · Essaie Chrome ou Safari')}
+  }catch{video=null;resize();toast('Vidéo indisponible dans ce navigateur · Essaie Chrome ou Safari')}
 }
 function action(a){
   if(a==='close')return dialog.close()
@@ -342,7 +343,11 @@ window.onresize=resize;window.onblur=clear
 window.onpagehide=()=>{put('logs',logs);stop()}
 document.onkeydown=e=>{
   if(dialog.open||e.altKey||e.ctrlKey||e.metaKey)return
-  if(e.code==='Escape'&&screen!=='home')return end()
+  if(e.code==='Escape'&&screen!=='home'){
+    // Keep this same keystroke from dismissing the freshly opened summary.
+    e.preventDefault()
+    return end()
+  }
   if(screen==='home'&&['ArrowLeft','ArrowRight'].includes(e.code))return select(site+(e.code==='ArrowRight'?1:-1))
   if(!ocean||e.repeat)return
   if(e.code==='Space')e.preventDefault()
