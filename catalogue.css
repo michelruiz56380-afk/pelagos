@@ -42,6 +42,9 @@ dialog.catalogue {
 .at-blurb p {font-size:clamp(13px,1vw,15px);line-height:1.35;color:#e3f0f8;margin:6px 0 0}
 .at-blurb button {color:var(--accent);font-size:14px;font-weight:620;gap:7px;margin-top:13px;padding:4px 0}
 .at-blurb button:hover {color:#fff}
+.at-quick {display:flex;align-items:center;gap:0 20px;flex-wrap:wrap}
+.at-quick button[data-a] {color:#fff}
+.at-quick button[data-a]:hover {color:var(--accent)}
 .at-heart {height:39px;width:39px;border-radius:50%;border:var(--stroke);background:#021e32a6;flex:none}
 .at-preview>.at-heart {align-self:flex-start;margin-top:16px}
 .at-heart[aria-pressed=true],.at-result [data-at=pick]>svg {color:var(--accent)}
@@ -80,7 +83,8 @@ dialog.catalogue {
 .at-result [aria-pressed=true] b,.at-result [aria-pressed=true] .at-index {color:var(--accent)}
 .at-result small {font-size:12px;line-height:1.38;margin-top:3px}
 .at-index {width:35px;font:570 12px Inter;font-variant-numeric:tabular-nums;flex:none;color:#97bcc9;display:flex;align-items:center;justify-content:center;gap:3px;padding-left:4px}
-.at-index svg {color:var(--accent)}
+.at-name {flex:1;min-width:0;overflow-wrap:anywhere}
+.at-3d {font-size:10px;font-weight:720;letter-spacing:.04em;border:1px solid #65f8d557;color:var(--accent);border-radius:6px;padding:3px 5px}
 .at-details {position:absolute;inset:0;z-index:5;display:grid;grid-template-rows:auto minmax(0,1fr);background:#051f30}
 .at-detail-nav {border-bottom:var(--stroke);padding:14px var(--g)}
 .at-detail-nav div {gap:9px}
@@ -104,6 +108,9 @@ dialog.catalogue {
 .at-detail-copy dt {color:#a1bfce}
 .at-detail-copy dd {color:white}
 .at-detail-copy .primary {height:auto;padding:13px 18px;font-size:14px;white-space:normal}
+.at-launch {display:flex;gap:10px 18px;align-items:center;flex-wrap:wrap;margin:0 0 20px;font-size:14px;font-weight:620}
+.at-launch span {flex:1 1 152px}
+.at-launch small {font-size:12px;margin-bottom:3px}
 .at-meta {margin-top:24px;padding-top:17px;border-top:var(--stroke);color:#bbd2dd}
 .at-meta summary {font-size:14px;cursor:pointer}
 .at-meta p,.at-meta li {font-size:13px;line-height:1.55}
@@ -111,18 +118,40 @@ dialog.catalogue {
 .at-meta ul {padding-left:16px}
 .at-book {width:100%;padding:14px 15px;margin:0 0 18px;background:#55f4d00f;color:var(--accent);border:var(--stroke);border-radius:16px;font-size:14px;white-space:normal;text-align:left}
 .at-book span {flex:1}
-.at-demos {padding:var(--g);overflow:auto;display:flex;flex-direction:column}
-.at-demos h3 {font-size:24px}
-.at-demos p {margin:7px 0 22px;max-width:740px;font-size:15px}
-.at-demo-list {display:grid;flex:1;grid-template-columns:repeat(3,1fr);gap:17px}
+.at-demos {padding:var(--g);overflow:auto;scrollbar-width:thin;scrollbar-color:#407984 transparent}
+.at-demos h3 {font-size:clamp(20px,2vw,24px)}
+.at-demos p {margin:5px 0 19px;font-size:14px}
+.at-demo-list {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
 .at-demo-list button {
-  background-size:cover;background-position:70% 50%;border-radius:20px;align-items:start;
-  flex-direction:column;justify-content:end;gap:5px;min-height:260px;padding:26px;
-  font-size:14px;box-shadow:inset 0 0 0 1px #98e3e52b
+  position:relative;isolation:isolate;overflow:hidden;border-radius:17px;
+  align-items:start;flex-direction:column;justify-content:end;gap:3px;
+  min-height:clamp(178px,22dvh,196px);padding:17px;background:#08283b;
+  white-space:normal;text-align:left;color:#fff
 }
-.at-demo-list button:hover {box-shadow:inset 0 0 0 2px var(--accent)}
-.at-demo-list b {font:680 clamp(22px,2.6vw,36px) Manrope;letter-spacing:-.04em}
-.at-demo-list em {display:flex;gap:8px;margin-top:15px;font-style:normal;color:var(--accent)}
+.at-demo-list img,.at-demo-list button::after {position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.at-demo-list img {object-fit:cover}
+.at-demo-list button::after {
+  content:"";border-radius:inherit;box-shadow:inset 0 0 0 1px #98e3e542;
+  background:linear-gradient(180deg,#00132700 16%,#001327b5 62%,#001327fa)
+}
+.at-demo-list button:hover::after {box-shadow:inset 0 0 0 2px var(--accent)}
+.at-depth {position:absolute;right:13px;top:13px;display:flex;gap:6px;align-items:center;font-size:12px;background:#021425ce;padding:6px 9px;border-radius:20px}
+.at-demo-list .at-kicker {text-shadow:0 1px 5px #031826}
+.at-demo-list b {font:710 clamp(21px,1.8vw,25px)/1.22 Manrope;letter-spacing:-.035em}
+.at-subject {display:flex;align-items:center;justify-content:space-between;width:100%;font-size:13px;font-weight:480;color:#deebf2}
+.at-subject svg {color:var(--accent)}
+@media(prefers-reduced-motion:no-preference) and (hover:hover) {
+  .at-demo-list img {transition:transform .5s}
+  .at-demo-list button:hover img {transform:scale(1.05)}
+}
+@media(max-width:1130px) {
+  .at-demo-list {grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(min-width:801px) {
+  .at-demos {display:flex;flex-direction:column}
+  .at-demo-list {flex:1;grid-auto-rows:minmax(145px,1fr)}
+  .at-demo-list button {min-height:0}
+}
 .at-warn {position:absolute;bottom:5%;left:10%;right:10%;text-align:center;z-index:10;pointer-events:none}
 .at-warn:not(:empty) {background:#03283d;padding:8px}
 @media(min-width:801px) and (max-height:700px) {
@@ -170,10 +199,14 @@ dialog.catalogue {
   .at-detail-copy {padding:12px 19px 32px;overflow:visible}
   .at-detail-copy h2 {font-size:27px}
   .at-detail-copy .at-feature {font-size:18px}
-  .at-demo-list {grid-template-columns:1fr;gap:10px}
-  .at-demo-list button {min-height:160px;padding:16px;background-position:50% 40%}
-  .at-demo-list em {margin-top:7px}
+  .at-demo-list {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .at-demo-list button {min-height:167px;padding:15px}
+  .at-demos p {font-size:13px;margin:5px 0 13px}
+  .at-quick {column-gap:13px}
   .at-count {display:none}
+}
+@media(max-width:540px) {
+  .at-demo-list {grid-template-columns:1fr}
 }
 @media(max-height:520px) and (orientation:landscape) {
   .catalogue .at-head {padding-block:7px;gap:8px;flex-wrap:nowrap}

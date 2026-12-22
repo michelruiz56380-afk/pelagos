@@ -99,7 +99,8 @@ export function createWorldMap(container,onSelect) {
     <div class="wm-tip" hidden></div>
     <div class="wm-list" hidden></div>`
   container.append(view)
-  const canvas=view.querySelector('canvas'), ctx=canvas.getContext('2d',{alpha:false})
+  // Prefer CPU rasterization for the thousands of short coastline segments.
+  const canvas=view.querySelector('canvas'), ctx=canvas.getContext('2d',{alpha:false,willReadFrequently:true})
   const texture=grain(ctx)
   const markers=view.querySelector('.wm-markers'), tip=view.querySelector('.wm-tip')
   const menu=view.querySelector('.wm-list')

@@ -57,7 +57,7 @@ function dropdown(id,title,options) {
     ${options.map((t,i)=>`<option value="${i}">${t}</option>`).join('')}
   </select>${ico('ChevronDown',15)}</label>`
 }
-function details(s) {
+function details(s,dive) {
   const family = families[s.family]
   const attributes=[
     ['Relief',s.topography],['Fonds',s.seabed],['Faune citée',s.fauna?.join(', ')],
@@ -72,13 +72,16 @@ function details(s) {
     <div class="at-line"><span class="at-kicker">N° ${num(s.id)} &nbsp; / &nbsp; ${s.country}</span>${mark(s)}</div>
     <h2 tabindex="-1">${s.name}</h2>
     <small class="at-geo">${ico('MapPin',15)}${regions[s.region]}</small>
-    <div class="at-tags"><span>${modes[s.mode]}</span>${s.priority?`<span>${ico('Star',14)}Priorité ${num(s.priority)} / 10</span>`:''}</div>
+    <div class="at-tags"><span>${modes[s.mode]}</span>${dive?`<span>${ico('Mask',15)}Jouable en 3D</span>`:''}</div>
     <p class="at-feature">${s.feature}</p>
+    ${dive?`<div class="at-launch">
+      <button data-a="visit${dive.i}" class="primary">${ico('Mask',20)}Plonger en 3D</button>
+      <span><small>${s.id===1?'Raja Ampat · Décor inspiré de Cape Kri':'À photographier'}</small>${dive.subject}</span>
+    </div>`:''}
     ${s.note?`<p class="at-note">${s.note}</p>`:''}
     <section class="at-photo"><h3>${ico('Camera',18)}Idée de photo</h3><p>${s.photoIdea}</p></section>
     ${s.pitch?`<h3>Concept de jeu</h3><p>${s.pitch}</p>`:''}
     ${attributes.length?`<dl>${attributes.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`:''}
-    ${s.id===1?'<button data-a="go0" class="primary">'+ico('Mask',20)+'Voir la démo de Raja Ampat</button>':''}
     <details class="at-meta"><summary>Repères et sources</summary>
       <p>Les positions sont approximatives et ne permettent pas de naviguer. Coordonnées GPS, bathymétrie, profondeur, température et visibilité restent à vérifier pour ce site.</p>
       <p>Ces références générales ont inspiré la sélection. Elles ne valident pas chaque fiche individuellement.</p>
@@ -89,16 +92,24 @@ function details(s) {
 function demosTab(demos) {
   return `<div class="at-demos" hidden>
     <h3>Choisis ta prochaine immersion</h3>
-    <p>Ces trois décors 3D s’inspirent de régions réelles. Les 50 fiches de l’atlas restent indépendantes des plongées jouables.</p>
+    <p>Les paysages s’inspirent de sites réels. Les profondeurs indiquées sont celles du jeu.</p>
     <div class="at-demo-list">${demos.map((d,i)=>`
-      <button data-a="go${i}" style="background-image:linear-gradient(180deg,transparent 25%,#001327ee 96%),url('${d.img}')">
-        <span class="at-kicker">${d.country}</span><b>${d.place}</b><span>${d.species}</span><em>${ico('ArrowRight',18)}Choisir</em>
+      <button data-a="go${i}">
+        <img src="${d.thumb || d.img}" alt="" loading="lazy">
+        <span class="at-depth">${ico('WavesArrowDown',15)}${d.depth} m</span>
+        <span class="at-kicker">${d.country}</span><b>${d.place}</b>
+        <span class="at-subject">${d.subject}${ico('ArrowRight',17)}</span>
       </button>`).join('')}</div>
   </div>`
 }
-export function createCatalogue(root, demos, favoritesOnly=false, initialId) {
+export function createCatalogue(root, demos, favoritesOnly=false, initialId, showDemos=false) {
   const find = sel => root.querySelector(sel)
   const findAll = sel => [...root.querySelectorAll(sel)]
+  // Some dives are regional experiences with no corresponding atlas entry.
+  const playable = new Map()
+  demos.forEach((d,i)=>{
+    if(index.has(d.id))playable.set(d.id,{i,subject:d.subject})
+  })
   let filter = favoritesOnly ? 'saved' : 'all'
   let selected = 1, results = [], previousFocus, beforeReading
   root.innerHTML=`
@@ -122,7 +133,7 @@ export function createCatalogue(root, demos, favoritesOnly=false, initialId) {
           ${dropdown('at-family','Tous les milieux',families.map(f=>f.name))}</div>
           <div class="at-subtabs">
             <button data-at="all">Tous</button>
-            <button data-at="priority" title="Les 10 sites à développer en priorité">${ico('Star',15)}Priorités</button>
+            <button data-at="priority" title="Sites de l’atlas disponibles en 3D">${ico('Mask',16)}Jouables</button>
             <button data-at="saved">${ico('Bookmark',15)}Favoris</button>
           </div>
         </div>
@@ -143,7 +154,19 @@ export function createCatalogue(root, demos, favoritesOnly=false, initialId) {
     <div class="at-warn" role="status"></div>`
   const input = find('input'), region = find('#at-region'), family = find('#at-family')
   const rows = find('.at-list'), sheet = find('.at-details'), page = find('.at-page')
-  const map = createWorldMap(find('.at-map'), id => select(id, false))
+  // A full world-map draw is expensive on software graphics. Defer it when
+  // a direct link opens a sheet or the player only needs the dive gallery.
+  let map
+  function displayMap(focus=false){
+    if(page.hidden||!sheet.hidden)return
+    map??=createWorldMap(find('.at-map'), id => select(id, false))
+    map.update(results,selected,focus)
+  }
+  function showTab(demosOpen){
+    page.hidden=demosOpen
+    find('.at-demos').hidden=!demosOpen
+    for(const b of findAll('.at-tabs button')) b.setAttribute('aria-pressed',(b.dataset.at==='demos')===demosOpen)
+  }
   const linked=location.hash.startsWith('#atlas') && location.protocol!=='file:'
   function setLink(hash){
     if(linked && location.hash!==hash) history.replaceState(null,'',location.pathname+location.search+hash)
@@ -167,16 +190,20 @@ export function createCatalogue(root, demos, favoritesOnly=false, initialId) {
     const s = results.find(x => x.id===selected)
     const preview = find('.at-preview')
     if(s){
+      const dive=playable.get(s.id)
       preview.innerHTML=`<div class="at-picture" style="background-image:url('${picture(s)}')"></div>
         <div class="at-blurb">
           <div class="at-kicker">${s.country} &nbsp;·&nbsp; ${s.mode==='dive'?families[s.family].name:modes[s.mode]}</div>
           <h3>${s.name}</h3><p>${s.feature}</p>
-          <button data-at="read">Voir la fiche ${ico('ArrowRight',16)}</button>
+          <div class="at-quick">
+            <button data-at="read">Voir la fiche ${ico('ArrowRight',16)}</button>
+            ${dive?`<button data-a="visit${dive.i}">${ico('Mask',16)}Plonger en 3D</button>`:''}
+          </div>
         </div>${mark(s)}`
     } else preview.innerHTML='<div class="at-blurb"><h3>Aucun site sélectionné</h3><button data-at="reset">Voir les 50 sites '+ico('ArrowRight',15)+'</button></div>'
     for(const b of findAll('[data-at=pick]')) b.setAttribute('aria-pressed', Number(b.dataset.id)===selected)
     if(scroll) find('[data-at=pick][aria-pressed=true]')?.scrollIntoView({block:'nearest'})
-    map.update(results, selected, focus)
+    displayMap(focus)
   }
   function select(id,focus) {
     selected=id
@@ -189,20 +216,21 @@ export function createCatalogue(root, demos, favoritesOnly=false, initialId) {
       (region.value===''||s.region===Number(region.value)) &&
       (family.value===''||s.family===Number(family.value)) &&
       (filter!=='saved'||saved.has(s.id)) &&
-      (filter!=='priority'||s.priority) &&
+      (filter!=='priority'||playable.has(s.id)) &&
       words.every(word=>index.get(s.id).includes(word)))
-    if(filter==='priority') results.sort((a,b)=>a.priority-b.priority)
+    if(filter==='priority') results.sort((a,b)=>(a.priority??Infinity)-(b.priority??Infinity))
     if(!keepSelection || !results.some(s=>s.id===selected)) selected=results[0]?.id
     for(const t of findAll('.at-subtabs button')) t.setAttribute('aria-pressed', t.dataset.at===filter)
-    find('.at-total span').textContent=results.length+' site'+(results.length===1?'':'s')+(filter==='priority'?' à développer':'')
+    find('.at-total span').textContent=results.length+' site'+(results.length===1?'':'s')+(filter==='priority'?' en 3D':'')
     find('.at-total [data-at=reset]').hidden=filter==='all'&&!region.value&&!family.value&&!input.value
     const before=rows.scrollTop
     rows.innerHTML=results.map(s=>{
       const [name,area] = s.name.split(' – ')
       return `<div class="at-result">
         <button data-at="pick" data-id="${s.id}" title="Localiser ${s.name}">
-          <span class="at-index">${filter==='priority'?ico('Star',12)+num(s.priority):num(s.id)}</span>
-          <span><b>${name}</b><small>${s.country}${area?' · '+area:''}</small></span>
+          <span class="at-index">${num(s.id)}</span>
+          <span class="at-name"><b>${name}</b><small>${s.country}${area?' · '+area:''}</small></span>
+          ${playable.has(s.id)?'<span class="at-3d">3D</span>':''}
           ${saved.has(s.id)?ico('Bookmark',15):''}
         </button>
         <button data-at="read" data-id="${s.id}" aria-label="Fiche de ${s.name}">${ico('ChevronRight',17)}</button>
@@ -216,7 +244,7 @@ export function createCatalogue(root, demos, favoritesOnly=false, initialId) {
     selected=id
     const s=results.find(x=>x.id===id)
     const detail=find('.at-detail')
-    detail.innerHTML=details(s)
+    detail.innerHTML=details(s,playable.get(id))
     setLink('#atlas/'+id)
     sheet.hidden=false
     page.inert=true
@@ -254,9 +282,8 @@ export function createCatalogue(root, demos, favoritesOnly=false, initialId) {
     if(!button)return
     const cmd=button.dataset.at, id=Number(button.dataset.id)
     if(cmd==='demos'||cmd==='atlas'){
-      page.hidden=cmd==='demos'
-      find('.at-demos').hidden=!page.hidden
-      for(const b of findAll('.at-tabs button')) b.setAttribute('aria-pressed',b===button)
+      showTab(cmd==='demos')
+      if(cmd==='atlas'&&!map) refresh()
     }
     if(['all','priority','saved','reset'].includes(cmd)){
       if(cmd==='reset') input.value=region.value=family.value=''
@@ -278,12 +305,16 @@ export function createCatalogue(root, demos, favoritesOnly=false, initialId) {
   root.addEventListener('click',click)
   input.oninput=region.onchange=family.onchange=()=>refresh()
   input.onkeydown=e=>{if(e.key==='Enter'&&selected)openSheet(selected)}
-  refresh()
-  if(index.has(initialId)) openSheet(initialId)
+  if(showDemos)showTab(true)
+  else if(index.has(initialId)){
+    results=sites
+    openSheet(initialId)
+    refresh(true)
+  }else refresh()
   return ()=>{
     if(!root.open) setLink('')
     clearTimeout(noticeTimer)
-    map.destroy()
+    map?.destroy()
     root.removeEventListener('cancel',cancel)
     root.removeEventListener('click',click)
   }

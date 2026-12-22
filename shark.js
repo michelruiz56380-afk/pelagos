@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Grey reef shark. All fins, sensory organs and surface details share
 // one continuous lateral travelling wave, including the tail fork.
-export default function shark() {
+export default function shark(coarse=false) {
   const group = new T.Group();
   const parts = [];
   const {sin,cos,PI,abs,exp,sqrt,pow} = Math, {smoothstep:step,lerp,clamp} = T.MathUtils;
@@ -99,7 +99,7 @@ export default function shark() {
     }
     return [dz,light];
   };
-  loft(204,92,t=>sample(stations,t),([x,y,h,w],s,c)=>{
+  loft(coarse?30:204,coarse?12:92,t=>sample(stations,t),([x,y,h,w],s,c)=>{
     const [rise,shade]=nearDetails(x,s);
     const head=step(x,1.52,2.14);
     const f=s+.022*sin(10*x)+.016*sin(59*x)+.016*sin(112*x)-.36*head;
@@ -117,7 +117,7 @@ export default function shark() {
   });
   // Each foil is defined by a series of chords, from base to tip.
   function foil(rows,direction,side=0,kind='fin') {
-    loft(33,24,t=>sample(rows,t),([dist,a,b,r],s,c,t)=>{
+    loft(coarse?8:33,coarse?6:24,t=>sample(rows,t),([dist,a,b,r],s,c,t)=>{
       const x=lerp(a,b,(1+(side?1:-1)*direction*s)/2);
       const u=(x-a)/(b-a);
       const col=slate.clone().lerp(flank, .34+.2*sin(t*PI));
@@ -143,6 +143,7 @@ export default function shark() {
   for(const d of [-1,1]) {
     foil([[.13,.461,1.29,.102],[.266,.584,1.219,.068],[.36,.58,1.171,.051],[.528,.488,.982,.042],[.794,.275,.694,.029],[.944,.095,.417,.019],[1.085,-.021,.151,.011],[1.116,-.04,-.032,.001]],d,(z,t)=>-.068-.416*t+.033*sin(2*PI*t),'wing');
     foil([[.042,-.605,-.14,.033],[.164,-.516,-.25,.027],[.249,-.637,-.437,.017],[.28,-.696,-.69,.001]],d,(z,t)=>-.108-.115*t,'tip');
+    if(coarse)continue
     const onSkin=(x,s,lift=0)=>{
       let a=0,b=1;
       for(let j=0;j<14;j++) {

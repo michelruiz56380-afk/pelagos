@@ -65,3 +65,59 @@ footer{bottom:calc(10.3vh + max(4px,env(safe-area-inset-bottom)))}.globe,.arrows
   .hudtop .tools .round{width:34px;height:34px}
   .hudtop .place strong{font-size:15px}
 }
+
+/* Destination picker. The arrows stay fixed as the cards scroll. */
+.chooser{width:min(68vw,1280px);min-width:0}
+.chooser .eyebrow{margin-bottom:10px;white-space:nowrap}
+.chooser .eyebrow button{letter-spacing:0;text-transform:none;font-weight:550;gap:4px;padding:4px 5px;color:var(--accent);font-size:13px}
+.chooser .eyebrow button:hover{color:white}
+.cards{gap:1.55vw}
+.strip{display:flex;position:relative;min-width:0;gap:var(--gap);--gap:1.22vw;flex:1;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity;scroll-padding-inline:6px;overscroll-behavior-x:contain;margin:-6px;padding:7px 6px}
+.strip::-webkit-scrollbar{display:none}
+.strip .card{flex:none;width:calc((100% - 3 * var(--gap))/4);scroll-snap-align:start}
+.card strong{font-size:clamp(12px,1.08vw,21px);white-space:normal;line-height:1.13;text-align:left;right:6%}
+.card:after{background:linear-gradient(0deg,#001322ef,transparent 83%)}
+.card:hover{transform:translateY(-2px)}
+.arrows{margin-left:0}
+.hero h1{font-size:min(7.26vw,10.8vh,calc(93vw / var(--chars)));margin:1vh 0 1.65vh}
+.hero{text-shadow:0 2px 12px #0013266b}
+.hero .actions{text-shadow:none;margin-top:3.3vh}
+.objective{display:flex;align-items:center;gap:10px;font-size:clamp(15px,1.27vw,24px);font-weight:550;margin-bottom:1.55vh}
+.objective svg{color:var(--accent)}
+@media(max-width:1100px){
+  .strip .card{width:calc((100% - 2 * var(--gap))/3)}
+}
+@media(max-width:770px) and (orientation:portrait),(max-aspect-ratio:4/5){
+  .hero h1{font-size:min(14.5vw,7.8vh,calc(151vw / var(--chars)));margin:.65vh 0 1.3vh}
+  .hero .actions{margin-top:2.4vh}
+  .objective{font-size:14px;gap:6px;margin-bottom:.8vh}
+  .chooser{width:100%}
+  .chooser .eyebrow{display:flex;margin-bottom:7px;gap:9px}
+  .chooser .eyebrow button{margin-left:auto;font-size:12px;padding-right:0}
+  .strip{--gap:3vw}
+  .strip .card{width:36%;max-height:10.1vh}
+  .card strong{font-size:clamp(11px,3.19vw,16px)}
+  .place{left:46%}
+  .place strong{font-size:clamp(14px,4.27vw,18px)}
+  .sea:not(.sea0,.sea1,.sea2){object-position:50% 40%}
+}
+@media(orientation:portrait) and (max-height:740px){
+  article{top:32%}
+  .hero h1{margin:.5vh 0 1vh}
+  .hero .actions{margin-top:1.5vh}
+  .chooser .eyebrow{margin-bottom:3px}
+  .strip .card{max-height:9vh}
+}
+@media(orientation:landscape) and (max-height:600px){
+  .objective{font-size:13px;margin-bottom:.8vh}
+  .hero .actions{margin-top:2.1vh}
+  .hero h1{margin:.5vh 0 1vh}
+  .strip .card{max-height:17vh}
+  .chooser .eyebrow{display:none}
+}
+@media(orientation:landscape) and (max-width:660px){.chooser{width:100%}}
+@media(max-height:610px) and (orientation:portrait){.objective{display:none}.chooser .eyebrow{display:none}}
+@media(max-width:365px) {
+  .chooser .eyebrow{gap:7px;letter-spacing:.1em}
+  .chooser .eyebrow span{display:none}
+}

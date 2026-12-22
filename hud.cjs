@@ -2,7 +2,7 @@ const {chromium}=require('playwright')
 ;(async()=>{
 let b=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader']})
 let p=await b.newPage({viewport:{width:640,height:360}})
-await p.goto('http://127.0.0.1:3000/')
+await p.goto('http://127.0.0.1:3000/#spot/1')
 await p.locator('main [data-a=dive]').click()
 await p.waitForSelector('.shutter')
 const content=await p.evaluate(()=>'<style>'+document.querySelector('style').textContent+'</style><main>'+document.querySelector('main').innerHTML+'</main>')

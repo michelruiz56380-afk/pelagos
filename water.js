@@ -48,7 +48,7 @@ const optics=`
 uniform float clockTime;
 uniform sampler2D pattern, horizon;
 uniform vec3 tint;
-uniform float extinction;
+uniform float extinction, surfaceLevel;
 varying vec3 wp;
 float caustic(vec2 uv) {
   float t=clockTime;
@@ -89,7 +89,7 @@ vec3 water(vec3 d){
   float depth=exp(clamp(cameraPosition.y,-6.,7.)*.044);
   env*=mix(tint,vec3(1.),smoothstep(.5,1.,env.g));
   env+=vec3(.60,.82,.92)*(rays+.065*pow(glare,18.));
-  return env*depth*.958;
+  return env*depth*.958*surfaceLevel;
 }
 vec3 glass(vec3 c,vec3 d){
   float axis=max(0.,-dot(d,vec3(viewMatrix[0].z,viewMatrix[1].z,viewMatrix[2].z)));
@@ -111,7 +111,7 @@ const attenuation=`
   vec3 tr=exp(-vec3(.082,.036,.023)*density -vec3(.069,.034,.015));
   vec3 filtered=gl_FragColor.rgb*min(vec3(1.),tr);
   float scatter=1.-exp(-density*(.018+.0041*density));
-  vec3 veil=mix(haze,vec3(.01,.268,.42)*tint,.49*(1.-scatter));
+  vec3 veil=mix(haze,vec3(.01,.268,.42)*tint*surfaceLevel,.49*(1.-scatter));
   filtered=filtered*(1.-.91*scatter)+veil*scatter;
   filtered=mix(filtered,haze,smoothstep(9.,22.,density));
   gl_FragColor.rgb=glass(filtered,sight);
@@ -126,7 +126,7 @@ const lighting=`
   outgoingLight*=vec3(.96,1.,1.)+vec3(1.92,1.84,1.67)*ripple*incidence*power;
   // Grazing reflection of skylight on curved, wet surfaces.
   float fres=pow(clamp(1.-dot(normal,normalize(vViewPosition)),0.,1.),4.);
-  outgoingLight+=fres*max(.0,.38+wn.y*.62)*vec3(.057,.114,.135)*(1.12-roughnessFactor);
+  outgoingLight+=surfaceLevel*fres*max(.0,.38+wn.y*.62)*vec3(.057,.114,.135)*(1.12-roughnessFactor);
   float deep=max(0.,-wp.y);
   outgoingLight*=exp(-deep*vec3(.083,.047,.034));
   // Soft shoulder retains texture in bright caustics.
@@ -134,15 +134,20 @@ const lighting=`
   outgoingLight=min(outgoingLight,vec3(.54))+high/(1.+high*1.84);
   #include <opaque_fragment>
 `
-export function createWater(scene,renderer,site,lite) {
-  const horizon=texture(images[0])
+export function rockTexture(lite){
   const stone=texture(images[1])
   stone.colorSpace=T.SRGBColorSpace
   stone.anisotropy=lite?1:2
+  return stone
+}
+
+export function createWater(scene,renderer,profile,lite,stone) {
+  const {tint,extinction,lamp:lampPower,surface=1,sun:sunPower=1,ambient=1}=profile
+  const horizon=texture(images[0])
   const uniforms={
     clockTime:{value:0},pattern:{value:makeTexture()},horizon:{value:horizon},
-    tint:{value:new T.Vector3(...[[.67,1.085,1.04],[.74,1.165,1.04],[.79,1.01,1.08]][site])},
-    extinction:{value:[1.07,1,.87][site]}
+    tint:{value:new T.Vector3(...tint)},surfaceLevel:{value:surface},
+    extinction:{value:extinction}
   }
   const sky=new T.Mesh(new T.SphereGeometry(82,40,25),new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,uniforms,
@@ -151,7 +156,7 @@ export function createWater(scene,renderer,site,lite) {
   }))
   sky.renderOrder=10
   scene.add(sky)
-  const sun=new T.DirectionalLight(0xfff4dd,3.68)
+  const sun=new T.DirectionalLight(0xfff4dd,3.68*sunPower)
   sun.position.set(6.8,20,-10)
   sun.castShadow=true
   const span=lite?12:15
@@ -165,16 +170,16 @@ export function createWater(scene,renderer,site,lite) {
   shadow.normalBias=.018
   renderer.shadowMap.enabled=true
   renderer.shadowMap.type=lite?T.BasicShadowMap:T.PCFSoftShadowMap
-  const fill=new T.DirectionalLight(0xffefd6,1.42)
+  const fill=new T.DirectionalLight(0xffefd6,1.42*ambient)
   fill.position.set(-5,5,4)
   const lamp=new T.PointLight(0xffedd5,0,9,1.95)
-  scene.add(sun,fill,lamp,new T.HemisphereLight(0xa6d7fd,0x78a9c1,.87))
+  scene.add(sun,fill,lamp,new T.HemisphereLight(0xa6d7fd,0x78a9c1,.87*ambient))
   const materials=new Set()
   scene.traverse(obj=>{
     const m=obj.material
     if(!m?.isMeshStandardMaterial)return
     obj.receiveShadow=true
-    obj.castShadow=obj.name!=='sand' && (obj.isInstancedMesh?!obj.geometry.attributes.stroke:!lite)
+    obj.castShadow=!obj.userData.noShadow && obj.name!=='sand' && (obj.isInstancedMesh?!obj.geometry.attributes.stroke:!lite)
     if(materials.has(m))return
     materials.add(m)
     if(m.name==='limestone'){
@@ -201,7 +206,7 @@ export function createWater(scene,renderer,site,lite) {
         .replace('#include <opaque_fragment>',lighting)
         .replace('#include <fog_fragment>',lite
           ? attenuation.replace('vec3 haze=water(sight);',
-            'vec3 haze=mix(vec3(.002,.05,.15),vec3(.034,.32,.50),smoothstep(-.68,.22,sight.y))*tint;')
+            'vec3 haze=mix(vec3(.002,.05,.15),vec3(.034,.32,.50),smoothstep(-.68,.22,sight.y))*tint*surfaceLevel;')
           : attenuation)
     }
   })
@@ -210,11 +215,12 @@ export function createWater(scene,renderer,site,lite) {
       uniforms.clockTime.value=t
       sky.position.copy(camera.position)
       lamp.position.set(-.42,.45,.05).applyQuaternion(camera.quaternion).add(camera.position)
-      lamp.intensity=[4.9,17,15][site]
+      lamp.intensity=lampPower
     },
     dispose(){
       shadow.dispose()
       uniforms.pattern.value.dispose()
+      stone.dispose()
       horizon.dispose()
     }
   }

@@ -16,15 +16,22 @@ import k2 from './assets/kit2.jpg'
 import k3 from './assets/kit3.jpg'
 import clickSound from './assets/click.mp3'
 import song from './assets/song.mp3'
-const spots=[
-  {place:'Raja Ampat',country:'Indonésie',species:'Tortue imbriquée',depth:18,temp:28,eye:30,lat:-.23,lon:130.52,coord:'00°14′ S  ·  130°31′ E',img:bg0,thumb:p0},
-  {place:'Baa Atoll',country:'Maldives',species:'Raie manta',depth:15,temp:29,eye:25,lat:5.15,lon:73.13,coord:'05°09′ N  ·  73°08′ E',img:bg1,thumb:p1},
-  {place:'Exuma',country:'Bahamas',species:'Requin de récif',depth:22,temp:26,eye:35,lat:23.53,lon:-75.8,coord:'23°32′ N  ·  75°48′ O',img:bg2,thumb:p2}
-]
+import {destinations} from './destinations'
+import view3 from './assets/dives/3.jpg'
+import view4 from './assets/dives/4.jpg'
+import view5 from './assets/dives/5.jpg'
+import view6 from './assets/dives/6.jpg'
+import view7 from './assets/dives/7.jpg'
+import view8 from './assets/dives/8.jpg'
+import view9 from './assets/dives/9.jpg'
+import view10 from './assets/dives/10.jpg'
+import view11 from './assets/dives/11.jpg'
+const views=[bg0,bg1,bg2,view3,view4,view5,view6,view7,view8,view9,view10,view11]
+const spots=destinations.map((d,i)=>({...d,img:views[i],thumb:[p0,p1,p2][i]||views[i]}))
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)],main=$('main'),dialog=$('dialog')
 const get=(k,fallback)=>{try{return JSON.parse(localStorage.getItem('pelagos1.'+k))??fallback}catch{return fallback}}
 const put=(k,v)=>{try{localStorage.setItem('pelagos1.'+k,JSON.stringify(v))}catch{}}
-let site=get('site',0),kit=get('kit',{camera:0,fins:0}),logs=get('logs',[]),media=[],sound=false,screen='home',toastTimer,loadId=0
+let site=get('site',3),kit=get('kit',{camera:0,fins:0}),logs=get('logs',[]),media=[],sound=false,screen='home',toastTimer,loadId=0
 let leaving=false,lite=false,ocean,renderer,started,session,run=0,zoom=1,video,portrait=false,elapsed=0,videoStart,prev,paused=false
 const db=new Promise(resolve=>{
   try{const req=indexedDB.open('pelagos',1)
@@ -62,29 +69,41 @@ function home(){
     <nav><button data-a="explore" class="selected">${ico('Compass',20)}Explorer</button><button data-a="gear">${ico('Backpack',20)}Équipement</button><button data-a="book">${ico('BookOpen',20)}Carnet</button></nav>
     <div class="tools">${audio()}${btn('full',document.fullscreenElement?'Minimize':'Maximize','Plein écran','round fullscreen',19)}</div></header>
     <article></article>
-    <footer><section class="chooser"><div class="eyebrow">Destinations <span></span><b id="idx"></b></div>
-    <div class="cards">${spots.map((s,i)=>`<button class="card" data-a="go${i}"><img src="${s.thumb}" alt=""><strong>${s.place}</strong></button>`).join('')}
-    <div class="arrows">${btn('prev','ChevronLeft','Destination précédente')}${btn('next','ChevronRight','Destination suivante')}</div>
+    <footer><section class="chooser"><div class="eyebrow">Destinations <span></span><b id="idx"></b><button data-a="dives">Tout voir ${ico('ArrowUpRight',15)}</button></div>
+    <div class="cards"><div class="strip" role="group" aria-label="Choisir une plongée">${spots.map((s,i)=>`<button class="card" data-a="go${i}"><img src="${s.thumb}" alt=""><strong>${s.place}</strong></button>`).join('')}
+    </div><div class="arrows">${btn('prev','ChevronLeft','Destination précédente')}${btn('next','ChevronRight','Destination suivante')}</div>
     </div></section>
     <button class="globe" data-a="map" aria-label="Ouvrir la carte du monde"><canvas></canvas><span></span></button></footer>`
   select(site)
 }
+function exposeSelection(){
+  const strip=$('.strip')
+  if(!strip)return
+  const card=strip.children[site],left=card.offsetLeft
+  if(left<strip.scrollLeft+5||left+card.offsetWidth>strip.scrollLeft+strip.clientWidth-5){
+    const step=strip.children[1].offsetLeft-strip.children[0].offsetLeft
+    // Select a whole card boundary, including after a phone rotates.
+    strip.scrollLeft=Math.max(0,(site-1)*step)
+  }
+}
 function select(i){
-  site=(i+3)%3;put('site',site)
+  site=Number.isInteger(i)?(i+spots.length)%spots.length:3;put('site',site)
   const s=spots[site]
   all('.sea').forEach((el,j)=>el.classList.toggle('on',j===site))
   all('.card').forEach((el,j)=>el.setAttribute('aria-pressed',j===site))
-  $('#idx').innerHTML='0'+(site+1)+' <i>/</i> <em>03</em>'
+  exposeSelection()
+  $('#idx').innerHTML=String(site+1).padStart(2,'0')+' <i>/</i> <em>'+spots.length+'</em>'
   $('article').innerHTML=`<div class="hero"><div class="country">${ico('MapPin',20)}${s.country}</div>
-   <h1>${s.place}</h1>
+   <h1 style="--chars:${s.place.length}">${s.place}</h1>
+   <div class="objective">${ico('Scan',19)}${s.subject}</div>
    <div class="stats"><span title="Profondeur du site">${ico('WavesArrowDown',23)}${s.depth} m</span><span title="Température de l’eau">${ico('Thermometer')}${s.temp} °C</span><span title="Visibilité">${ico('Eye')}${s.eye} m</span></div>
    <div class="actions"><button class="primary" data-a="dive">${ico('Mask',26)}Plonger</button><button class="glass" data-a="map">${ico('Globe2',21)}Carte du monde <b class="at-count">${atlasSize}</b></button></div></div>`
   globe($('.globe canvas'),s);$('.globe span').textContent=s.coord
 }
-function map(favoritesOnly=false,initialId){
+function map(favoritesOnly=false,initialId,showDemos=false){
   modal('', 'catalogue')
-  disposeMap=createCatalogue(dialog, spots, favoritesOnly, initialId)
-  if(dialog.querySelector('.at-details').hidden) dialog.querySelector('[data-at=atlas]').focus({preventScroll:true})
+  disposeMap=createCatalogue(dialog, spots, favoritesOnly, initialId, showDemos)
+  if(dialog.querySelector('.at-details').hidden) dialog.querySelector('.at-tabs [aria-pressed=true]').focus({preventScroll:true})
 }
 function gear(){
   modal(`${close()}<div class="eyebrow">Préparer la plongée</div><h2>Équipement</h2><div class="gear">
@@ -96,17 +115,17 @@ async function book(){
   await ready
   const count=logs.length
   modal(`${close()}<div class="eyebrow">Mes explorations</div><h2>Carnet de plongée</h2>
-  <div class="data"><span>${count} plongée${count===1?'':'s'}</span><span>${new Set(logs.map(x=>x.site)).size} / 3 sites</span><span>${new Set(media.filter(x=>x.subject).map(x=>x.site)).size} / 3 espèces cadrées</span></div>
+  <div class="data"><span>${count} plongée${count===1?'':'s'}</span><span>${new Set(logs.map(x=>x.site)).size} / ${spots.length} sites</span><span>${new Set(media.filter(x=>x.subject).map(x=>x.site)).size} / ${spots.length} sujets cadrés</span></div>
   ${favoritesLink()}
   ${count?logs.map(l=>{
     const captures=media.filter(x=>x.session===l.id),s=spots[l.site]
     return `<div class="entry"><h3>${s.place} <small>${stamp(l.id)}</small></h3><div class="meta">${ico('Clock',15)} ${time(l.length)} &nbsp; ${ico('WavesArrowDown',16)} ${l.depth.toFixed(1)} m &nbsp; ${ico('Thermometer',15)} ${s.temp} °C</div>
-    ${captures.length?`<div class="gallery">${captures.map(x=>`<button data-a="open${x.id}"><img src="${x.cover||x.url}" alt="${x.subject?s.species:'Paysage'}">${ico(x.movie?'Play':'Camera',18)}</button>`).join('')}</div>`:'<small>Aucune prise de vue</small>'}</div>`
-  }).join(''):`<div class="empty">${ico('BookOpen',46)}<h3>Ta première immersion</h3><p>Photographie la faune ou filme le récif. Chaque plongée et ses images seront conservées sur cet appareil.</p><button class="primary" data-a="dive">${ico('Mask')}Plonger à ${spots[site].place}</button></div>`}`,'wide')
+    ${captures.length?`<div class="gallery">${captures.map(x=>`<button data-a="open${x.id}"><img src="${x.cover||x.url}" alt="${x.subject?s.subject:'Paysage'}">${ico(x.movie?'Play':'Camera',18)}</button>`).join('')}</div>`:'<small>Aucune prise de vue</small>'}</div>`
+  }).join(''):`<div class="empty">${ico('BookOpen',46)}<h3>Ta première immersion</h3><p>Photographie la faune ou filme le paysage. Chaque plongée et ses images seront conservées sur cet appareil.</p><button class="primary" data-a="dive">${ico('Mask')}Plonger à ${spots[site].place}</button></div>`}`,'wide')
 }
 function showCapture(id){
   const m=media.find(x=>x.id===id),s=spots[m.site]
-  modal(`<div class="bar top">${btn(ocean?'close':'book','ArrowLeft',ocean?'Reprendre':'Carnet')}<div><b>${m.subject?s.species:s.place}</b><small>${s.place} · ${stamp(m.id)}</small></div>${btn('delete'+id,'Trash2','Supprimer')}</div>
+  modal(`<div class="bar top">${btn(ocean?'close':'book','ArrowLeft',ocean?'Reprendre':'Carnet')}<div><b>${m.subject?s.subject:s.place}</b><small>${s.place} · ${stamp(m.id)}</small></div>${btn('delete'+id,'Trash2','Supprimer')}</div>
   <div class="preview">${m.movie?`<video controls playsinline src="${m.url}"></video>`:`<img src="${m.url}" alt="${s.place}">`}</div>
   <div class="bar">${navigator.share?btn('share'+id,'Share2','Partager'):''}<button data-a="save${id}" class="primary">${ico('Download',18)}Télécharger</button></div>`,'wide viewer')
 }
@@ -126,9 +145,9 @@ function hud(){
   <div id="reticle"><i></i><i></i><i></i><i></i></div>
   <div id="record" hidden></div>
   <div class="hudbottom"><div class="movement"><div class="stick" aria-label="Joystick"><i></i></div><div class="depth">${btn('up','ChevronUp','Monter · Espace')}${btn('down','ChevronDown','Descendre · Maj')}</div></div>
-  <div class="camera"><div class="tools">${btn('follow','Focus','Suivre la faune · F','round active')}<button class="round zoom" data-a="zoom" title="Zoom">1×</button>${btn('portrait','Smartphone','Cadre vertical 9:16')}</div>
+  <div class="camera"><div class="tools">${btn('follow','Focus','Visite guidée · F','round active')}<button class="round zoom" data-a="zoom" title="Zoom">1×</button>${btn('portrait','Smartphone','Cadre vertical 9:16')}</div>
   <div class="shoot">${btn('movie','Video','Filmer · V','round movie',24)}${btn('photo','Camera','Prendre une photo · P','shutter',30)}<button data-a="last" class="round last" aria-label="Dernière prise" disabled>${ico('Image',23)}</button></div></div>
-  <div class="subject">${ico('Scan',19)}<div><small>Sujet</small>${s.species}</div></div></div>
+  <div class="subject">${ico('Scan',19)}<div><small>Sujet</small>${s.subject}</div></div></div>
   <div class="flash"></div></div>`
   $('#view').append(renderer.domElement)
   renderer.domElement.style.touchAction='none'
@@ -211,8 +230,8 @@ function end(){
   <div class="bar"><button class="glass" data-a="close">Explorer</button><button class="primary" data-a="book">${ico('BookOpen',18)}Carnet</button></div>`)
 }
 function help(){
-  modal(`${close()}<div class="eyebrow">Immersion</div><h2>Commandes</h2><p>Suis la faune ou déplace-toi librement. Le bouton 1× règle le zoom. Cadre l’animal et prends une photo pour le retrouver dans ton carnet.</p>
-  <dl>${[['Regarder','Glisser sur l’image'],['Nager','Joystick · ZQSD / WASD'],['Monter / descendre','Chevrons · Espace / Maj'],['Suivre la faune','Viseur · F'],['Masquer les commandes','Œil · C'],['Photographier','Déclencheur · P'],['Filmer 15 s max.','Caméra · V'],['Format vertical','Icône téléphone'],['Remonter','Échap']].map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl><small>Ce jeu d’exploration ne simule pas les procédures de plongée réelles.</small>`)
+  modal(`${close()}<div class="eyebrow">Immersion</div><h2>Commandes</h2><p>Suis le parcours guidé ou nage librement. Le bouton 1× règle le zoom. Appuie sur le bouton blanc pour garder la photo dans ton carnet.</p>
+  <dl>${[['Regarder','Glisser sur l’image'],['Nager','Joystick · ZQSD / WASD'],['Monter / descendre','Chevrons · Espace / Maj'],['Visite guidée','Viseur · F'],['Masquer les commandes','Œil · C'],['Photographier','Déclencheur · P'],['Filmer 15 s max.','Caméra · V'],['Format vertical','Icône téléphone'],['Remonter','Échap']].map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl><small>Ce jeu d’exploration ne simule pas les procédures de plongée réelles.</small>`)
 }
 function clear(){
   if(!ocean)return
@@ -305,6 +324,8 @@ function action(a){
   if(a==='explore')dialog.close()
   if(a.startsWith('go')){dialog.close();select(Number(a.slice(2)))}
   if(a==='map')map()
+  if(a==='dives')map(false,undefined,true)
+  if(a.startsWith('visit')){dialog.close();select(Number(a.slice(5)));dive()}
   if(a==='favorites')map(true)
   if(a==='gear')gear()
   if(a==='book')book()
@@ -339,7 +360,7 @@ function action(a){
 }
 document.addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(b&&!b.disabled&&screen!=='loading')action(b.dataset.a)})
 document.onfullscreenchange=()=>{if($('.fullscreen'))$('.fullscreen').innerHTML=ico(document.fullscreenElement?'Minimize':'Maximize',19)}
-window.onresize=resize;window.onblur=clear
+window.onresize=()=>{resize();exposeSelection()};window.onblur=clear
 window.onpagehide=()=>{put('logs',logs);stop()}
 document.onkeydown=e=>{
   if(dialog.open||e.altKey||e.ctrlKey||e.metaKey)return
@@ -360,6 +381,13 @@ document.onkeydown=e=>{
 document.onkeyup=e=>{if(ocean)ocean.keys[e.code]=false}
 
 function openAtlasLink(){
+  const spot=location.hash.match(/^#spot\/(\d{1,2})$/)
+  if(spot&&screen==='home'){
+    const index=spots.findIndex(d=>d.id===Number(spot[1]))
+    if(index>=0){dialog.close();select(index)}
+    history.replaceState(null,'',location.pathname+location.search)
+    return
+  }
   const route=location.hash.match(/^#atlas(?:\/(\d{1,2}))?$/)
   if(route && screen==='home')map(false, Number(route[1]))
 }

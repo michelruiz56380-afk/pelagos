@@ -129,12 +129,12 @@ function fusilier(){
   return geo
 }
 
-export function shoals(scene,site){
+export function shoals(scene,site,paths){
   let seed=341+67*site
   const random=()=>(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296
   const signed=()=>2*random()-1
   // Spread each school along its path, with a tighter cross-section at either end.
-  const groups=[
+  const groups=paths||[
     // count, centre, radii, speed, initial heading, spread, length, tint
     [46,1,3.57,-9,10,3.1,-.114,.43,.65,.41,0xacc7d7],
     [62,0,1.76,-16,13,3.4,.08,-.41,.56,.47,0x819fb4],
