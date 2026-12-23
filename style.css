@@ -121,3 +121,15 @@ footer{bottom:calc(10.3vh + max(4px,env(safe-area-inset-bottom)))}.globe,.arrows
   .chooser .eyebrow{gap:7px;letter-spacing:.1em}
   .chooser .eyebrow span{display:none}
 }
+
+/* The marker follows the projected 3D location inside the camera frame. */
+#frame{position:relative;overflow:hidden}
+#frame canvas{display:block;-webkit-touch-callout:none}
+#swim-target{
+  position:absolute;pointer-events:none;translate:-50% -50%;width:28px;height:28px;
+  color:var(--accent);border:2px solid currentColor;border-radius:50%;
+  box-shadow:0 0 0 1px #00213566,0 0 12px #17b69973,inset 0 0 8px #00213588;
+  background:radial-gradient(circle,#fff 0 2px,#00304d88 3px,transparent 4px)
+}
+#record{pointer-events:none}
+.dive.cinema #swim-target{display:none}

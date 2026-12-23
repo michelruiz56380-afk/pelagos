@@ -71,10 +71,22 @@ async function test(){
             if(delta>10)changed++
           }
           if(changed<w*h*.005)throw Error('Animation immobile')
+          // The same tap projects back to the same pixel in either orientation.
+          ocean.resize(h,w,1.5)
+          ocean.swimTo(.21,-.19)
+          const target=ocean.marker
+          if(ocean.follow||!target||Math.abs(target.x-.21)>.001||Math.abs(target.y+.19)>.001)
+            throw Error('Cible tactile décalée')
+          ocean.update(.14)
+          frame()
+          ocean.swimTo(-.3,.28)
+          if(!ocean.marker||Math.abs(ocean.marker.x+.3)>.001)
+            throw Error('Changement de cap impossible')
+          ocean.resize(w,h,1)
           ocean.keys.KeyZ=true
           ocean.update(.05)
           frame()
-          if(ocean.follow)throw Error('Nage libre inaccessible')
+          if(ocean.follow||ocean.marker)throw Error('Nage libre inaccessible')
           ocean.keys.KeyZ=false
           ocean.follow=true
           ocean.update(.05)

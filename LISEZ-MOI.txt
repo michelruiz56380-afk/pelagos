@@ -6,6 +6,8 @@ LES DOUZE PLONGÉES
 
 Dans Explorer, fais défiler les destinations ou utilise « Tout voir ». Sélectionne une image puis appuie sur Plonger. Les fiches de la carte dotées du bouton « Plonger en 3D » ouvrent directement la scène.
 
+Sur ton téléphone, touche un point du décor. Le cercle turquoise indique ta destination. Tu n’as pas besoin de maintenir le doigt sur l’écran. Le plongeur ralentit à l’approche du décor et s’arrête si le passage est bloqué. En pleine eau, il avance de cinq mètres au maximum. Touche ailleurs pour changer de cap ou glisse le doigt pour t’arrêter et regarder autour de toi. Le repère n’apparaît pas sur tes photos et vidéos.
+
 Trois parcours à essayer
 • Barracuda Point à Sipadan. Regarde vers le haut et attends que la caméra traverse le banc. Nage entre les poissons pour les voir s’écarter.
 • SS Thistlegorm. Laisse la caméra longer la proue et repère les camions dans les cales. La scène représente une partie du navire.
@@ -19,7 +21,7 @@ Les textures de surface et de roche ont été générées par IA. Les ombres mob
 
 ESSAI EN TROIS MINUTES
 
-1. Choisis Raja Ampat et lance la plongée. Au départ, la caméra suit la tortue. Déplace la souris en gardant le bouton enfoncé, ou glisse le doigt sur le paysage. Le déplacement et la rotation libèrent la caméra.
+1. Choisis Raja Ampat et lance la plongée. Au départ, la caméra suit la tortue. Touche le décor ou clique pour nager. Fais glisser le doigt ou la souris pour regarder autour de toi. Le déplacement et la rotation libèrent la caméra.
 2. Nage avec ZQSD, WASD, les flèches ou le joystick. Espace et Maj servent à monter et descendre. Sur écran tactile, utilise les chevrons. F et le bouton viseur permettent de retrouver le sujet.
 3. Déclenche avec P ou le bouton blanc. V commence et termine un clip silencieux de 15 secondes maximum. Le téléphone bascule en 9:16. Le bouton 1× change le zoom. Les originaux ne contiennent pas l’interface.
 4. Appuie sur Remonter, puis ouvre le carnet. Clique sur la miniature puis sur Télécharger. Les vidéos sont enregistrées au format MP4 ou WebM selon le navigateur. Les captures restent dans le stockage local du navigateur, sans sauvegarde en ligne. Télécharge les souvenirs à conserver.

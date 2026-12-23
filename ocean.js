@@ -1,4 +1,5 @@
 import {createLens} from './lens'
+import {createSwim} from './swim'
 import * as T from 'three'
 import {createAnimal} from './fauna'
 import {createReef} from './reef'
@@ -63,6 +64,7 @@ export function makeOcean(renderer,site,kit,lite=false){
   const water=createWater(scene,renderer,profile,lite,stone)
   const previous=new T.Vector3()
   const lens=createLens(renderer,camera,lite)
+  const swim=createSwim(scene,camera)
   // Follow the subject until the diver takes manual control.
   let t=0,yaw=0,pitch=0,follow=true,zoom=1,keys={},axis=[0,0],height=0
   const forward=new T.Vector3(),right=new T.Vector3(),focus=new T.Vector3(),tmp=new T.Vector3()
@@ -79,38 +81,49 @@ export function makeOcean(renderer,site,kit,lite=false){
     water.update(camera,t)
     lens.render(scene,area.focus,follow)
   }
+  function constrain(p,previous){
+    p.x=clamp(p.x,-29,29);p.z=clamp(p.z,-29,29)
+    p.y=clamp(p.y,area.floor(p.x,p.z)+.9,6.7)
+    // Let the diver glide along the coral ridges without passing inside them.
+    for(const b of area.obstacles||[]){
+      const x=(p.x-b.x)/b.w,z=(p.z-b.z)/b.w,y=max(.01,(p.y-b.y)/b.h)
+      const d=x*x+z*z+y*y
+      if(d<1){
+        const f=1/sqrt(d)
+        p.x=b.x+x*b.w*f;p.z=b.z+z*b.w*f;p.y=min(6.7,b.y+y*b.h*f)
+      }
+    }
+    area.constrain?.(p,previous)
+  }
   function update(dt){
     const l=Number(!!(keys.KeyA||keys.KeyQ||keys.ArrowLeft)),r=Number(!!(keys.KeyD||keys.ArrowRight)),u=Number(!!(keys.KeyW||keys.KeyZ||keys.ArrowUp)),b=Number(!!(keys.KeyS||keys.ArrowDown))
     const dx=r-l+axis[0],dz=u-b+axis[1],dy=Number(!!keys.Space)-Number(!!(keys.ShiftLeft||keys.ShiftRight))+height
-    if(dx||dz||dy)follow=false
-    if(!follow){
+    if(dx||dz||dy){follow=false;swim.stop()}
+    const speed=kit.fins?4:2.55
+    if(swim.active){
+      swim.step(dt,speed,constrain)
+      yaw=camera.rotation.y;pitch=camera.rotation.x
+    }else if(!follow){
       camera.rotation.set(pitch,yaw+sin(t*.57)*.004,0)
       camera.getWorldDirection(forward)
       right.crossVectors(forward,camera.up).normalize()
-      const v=dt*(kit.fins?4:2.55)
+      const v=dt*speed
       const p=camera.position
       previous.copy(p)
       p.addScaledVector(forward,dz*v).addScaledVector(right,dx*v)
-      p.x=clamp(p.x,-29,29);p.z=clamp(p.z,-29,29)
-      p.y=clamp(p.y+dy*v*.72,area.floor(p.x,p.z)+.9,6.7)
-      // Let the diver glide along the coral ridges without passing inside them.
-      for(const b of area.obstacles||[]){
-        const x=(p.x-b.x)/b.w,z=(p.z-b.z)/b.w,y=max(.01,(p.y-b.y)/b.h)
-        const d=x*x+z*z+y*y
-        if(d<1){
-          const f=1/sqrt(d)
-          p.x=b.x+x*b.w*f;p.z=b.z+z*b.w*f;p.y=min(6.7,b.y+y*b.h*f)
-        }
-      }
-      area.constrain?.(p,previous)
+      p.y+=dy*v*.72
+      constrain(p,previous)
     }
     render(t+dt)
   }
   return {
     render,update,keys,axis,
     set height(x){height=x},get depth(){return (profile.level??9)-camera.position.y},
-    get follow(){return follow},set follow(x){follow=x},
-    turn(x,y){follow=false;yaw-=x*.004/zoom;pitch=clamp(pitch-y*.004/zoom,-1.48,1.48)},
+    get follow(){return follow},set follow(x){swim.stop();follow=x},
+    swimTo(x,y){follow=false;swim.start(x,y)},
+    stopSwim:swim.stop,
+    get marker(){return swim.marker},
+    turn(x,y){swim.stop();follow=false;yaw-=x*.004/zoom;pitch=clamp(pitch-y*.004/zoom,-1.48,1.48)},
     resize(w,h,z){zoom=z;camera.aspect=w/h;camera.zoom=z;camera.fov=kit.camera?53:61;camera.updateProjectionMatrix();renderer.setSize(w,h,false)},
     subject(){
       tmp.copy(area.focus).project(camera)

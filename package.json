@@ -13,7 +13,8 @@
     "start": "python -m http.server 3000 --bind 0.0.0.0 --directory public",
     "test": "node test.cjs",
     "test:atlas": "node test-atlas.cjs",
-    "test:spots": "node test-spots.cjs"
+    "test:spots": "node test-spots.cjs",
+    "test:mobile": "node test-swim.cjs && node test-mobile.cjs"
   },
   "name": "pelagos",
   "private": true

@@ -53,7 +53,9 @@ npm run build
 
 Ouvre `Pelagos.html` dans un navigateur compatible WebGL 2 ou lance `npm start` avec Python 3 et rends-toi sur [localhost:3000](http://localhost:3000). Relance `npm run build` après chaque modification des sources.
 
-Pour nager, utilise ZQSD, WASD ou le joystick. Appuie sur F pour reprendre le parcours, P pour photographier le sujet et V pour filmer. Consulte le [guide de jeu](LISEZ-MOI.txt) pour les commandes complètes et les formats d’export.
+Sur mobile, touche le décor pour nager vers le point choisi. Un cercle turquoise indique la cible. Touche ailleurs pour changer de cap. La nage ralentit puis s’arrête à environ un mètre du décor ou plus tôt si un obstacle bloque le passage. En pleine eau, chaque toucher fait avancer le plongeur de cinq mètres au maximum. Glisse le doigt pour arrêter la nage et regarder autour de toi. Sur ordinateur, un clic a le même effet.
+
+Le joystick, les chevrons, ZQSD et WASD permettent de reprendre la main. Appuie sur F pour reprendre le parcours, P pour photographier le sujet et V pour filmer. Consulte le [guide de jeu](LISEZ-MOI.txt) pour les commandes complètes et les formats d’export.
 
 ## Déploiement sur Netlify
 
@@ -65,13 +67,15 @@ Le script `build.cjs` assemble le jeu, ses polices, ses images et ses sons dans 
 
 `destinations.js` définit les conditions de jeu. Pour préserver les entrées du carnet, ajoute les futures destinations en fin de liste sans changer les indices existants. `sites.js` associe les identifiants de l’atlas aux scènes de `geology.js`, `pacific.js`, `sipadan.js`, `wreck.js` et `kelp.js`. Les coordonnées de l’atlas sont approximatives et les profondeurs du jeu sont fictives.
 
-Le moteur WebGL 2 et les déplacements sont dans ocean.js. Les modules water.js et lens.js gèrent la lumière et la mise au point. Les modèles et animations sont dans fauna.js, manta.js, shark.js, shoals.js, reef.js et seabed.js. Le journal utilise IndexedDB pour les médias, localStorage pour les plongées et les préférences. L’interface, le monde et la bande-son sont livrés localement, sans collecte ni serveur de données. Le fond de carte est issu de Natural Earth via world-atlas. Voir Licences.txt pour les composants.
+Le moteur WebGL 2 et les contraintes de déplacement sont dans ocean.js. Le module gestures.js distingue le toucher bref du glissement. Le module swim.js projette le point touché dans la scène et pilote la nage jusqu’à une position fixe. Le repère reste en dehors du canevas pour préserver les photos et vidéos. Les modules water.js et lens.js gèrent la lumière et la mise au point. Les modèles et animations sont dans fauna.js, manta.js, shark.js, shoals.js, reef.js et seabed.js. Le journal utilise IndexedDB pour les médias, localStorage pour les plongées et les préférences. L’interface, le monde et la bande-son sont livrés localement, sans collecte ni serveur de données. Le fond de carte est issu de Natural Earth via world-atlas. Voir Licences.txt pour les composants.
 
 ## Test et fabrication des supports
 
 Les scripts de production ciblent Linux avec Chromium dans /usr/bin/chromium, Playwright pour Node, FFmpeg et Python avec NumPy, Pillow et SciPy. Installer Playwright avec `npm install --no-save playwright`. Les scripts utilisent /tmp pour les rendus intermédiaires. Depuis la racine du projet, serveur de jeu lancé, `npm test` vérifie les trois plongées d’origine, le carnet et le téléchargement.
 
 `npm run test:spots` vérifie les douze scènes 3D en rendu logiciel via Chromium. Il teste les images et leur animation, le cadrage initial, la nage libre, le retour au suivi et la libération des ressources graphiques. Pour ne tester que Silfra et Kona, utilise `npm run test:spots -- 7 8` depuis le répertoire du projet. Ce test ne nécessite aucun serveur.
+
+Après compilation, `npm run test:mobile` vérifie les distances d’arrêt et la gestion des gestes, puis simule un écran tactile dans Chromium. Il teste la nage, le glissement, le retour au suivi et le cadrage vertical en mode paysage. Sans `PELAGOS_URL`, le test utilise le jeu local.
 
 Après compilation, `npm run test:atlas` vérifie les 50 fiches, la carte, les filtres, les favoris et le partage sur ordinateur et en format mobile. Ce test local fonctionne sans serveur. Pour tester une version déployée, définir `PELAGOS_URL` avec l’adresse de la racine du jeu, barre oblique finale comprise.
 

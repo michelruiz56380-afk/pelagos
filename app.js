@@ -2,6 +2,7 @@ import {ico,logo} from './icons'
 import {globe} from './atlas'
 import {createCatalogue,favoritesLink,atlasSize} from './catalogue'
 import {makeOcean} from './ocean'
+import {bindView} from './gestures'
 import {loadWater} from './water'
 import {WebGLRenderer} from 'three'
 import bg0 from './assets/0.jpg'
@@ -138,7 +139,7 @@ function download(id,share){
 home()
 function hud(){
   const s=spots[site]
-  main.innerHTML=`<div class="dive"><div id="view"></div><div class="shade"></div>
+  main.innerHTML=`<div class="dive"><div id="view"><div id="frame"><i id="swim-target" hidden aria-hidden="true"></i></div></div><div class="shade"></div>
   <div class="hudtop"><button data-a="end" class="glass">${ico('ArrowLeft',18)}<span>Remonter</span></button>
   <div class="place"><strong>${s.place}</strong><small id="meter">Immersion</small></div>
   <div class="tools">${audio()}${btn('cinema','Eye','Masquer les commandes · C')}${btn('help','HelpCircle','Commandes')}</div></div>
@@ -149,7 +150,7 @@ function hud(){
   <div class="shoot">${btn('movie','Video','Filmer · V','round movie',24)}${btn('photo','Camera','Prendre une photo · P','shutter',30)}<button data-a="last" class="round last" aria-label="Dernière prise" disabled>${ico('Image',23)}</button></div></div>
   <div class="subject">${ico('Scan',19)}<div><small>Sujet</small>${s.subject}</div></div></div>
   <div class="flash"></div></div>`
-  $('#view').append(renderer.domElement)
+  $('#frame').prepend(renderer.domElement)
   renderer.domElement.style.touchAction='none'
 }
 // Reduce only live resolution when a device misses its frame budget.
@@ -164,6 +165,14 @@ function resize(still=false){
   const maxSide=lite?720:matchMedia('(pointer: coarse)').matches?1440:1920
   const scale=maxSide*(still===true?1:liveScale)/Math.max(w,h)
   ocean.resize(Math.round(w*scale/2)*2,Math.round(h*scale/2)*2,zoom)
+}
+// A DOM overlay keeps the destination out of exported photos and videos.
+function showDestination(){
+  const target=$('#swim-target'),point=ocean.marker
+  if(!point){if(!target.hidden)target.hidden=true;return}
+  if(target.hidden)target.hidden=false
+  target.style.left=(1+point.x)*50+'%'
+  target.style.top=(1-point.y)*50+'%'
 }
 function tick(now){
   if(!ocean)return
@@ -181,6 +190,7 @@ function tick(now){
       }
     }
     elapsed+=delta;ocean.update(dt)
+    showDestination()
     session.length=elapsed;session.depth=Math.max(session.depth,ocean.depth)
     $('#meter').textContent=ocean.depth.toFixed(1)+' m  ·  '+time(elapsed)
     $('[data-a=follow]').classList.toggle('active',ocean.follow)
@@ -213,7 +223,7 @@ async function dive(){
     logs.unshift(session);put('logs',logs)
     screen='dive';controls()
     prev=performance.now();run=requestAnimationFrame(tick)
-    toast('Suivi automatique · Glisse pour regarder autour de toi')
+    toast('Touche un point pour nager · Glisse pour regarder')
   }catch(e){console.error(e);ocean?.dispose();ocean=null;home();modal(`${close()}<h2>Plongée indisponible</h2><p>Le moteur 3D nécessite WebGL 2. Essaie Chrome ou Safari à jour avec l’accélération graphique activée.</p>`)}
 }
 function end(){
@@ -230,8 +240,8 @@ function end(){
   <div class="bar"><button class="glass" data-a="close">Explorer</button><button class="primary" data-a="book">${ico('BookOpen',18)}Carnet</button></div>`)
 }
 function help(){
-  modal(`${close()}<div class="eyebrow">Immersion</div><h2>Commandes</h2><p>Suis le parcours guidé ou nage librement. Le bouton 1× règle le zoom. Appuie sur le bouton blanc pour garder la photo dans ton carnet.</p>
-  <dl>${[['Regarder','Glisser sur l’image'],['Nager','Joystick · ZQSD / WASD'],['Monter / descendre','Chevrons · Espace / Maj'],['Visite guidée','Viseur · F'],['Masquer les commandes','Œil · C'],['Photographier','Déclencheur · P'],['Filmer 15 s max.','Caméra · V'],['Format vertical','Icône téléphone'],['Remonter','Échap']].map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl><small>Ce jeu d’exploration ne simule pas les procédures de plongée réelles.</small>`)
+  modal(`${close()}<div class="eyebrow">Immersion</div><h2>Commandes</h2><p>Touche un point pour nager vers lui. Touche ailleurs pour changer de cap. En pleine eau, tu avances de quelques mètres. Glisse pour t’arrêter et regarder autour de toi.</p>
+  <dl>${[['Nager vers un point','Toucher ou cliquer'],['Nage manuelle','Joystick · ZQSD / WASD'],['Monter / descendre','Chevrons · Espace / Maj'],['Visite guidée','Viseur · F'],['Masquer les commandes','Œil · C'],['Photographier','Déclencheur · P'],['Filmer 15 s max.','Caméra · V'],['Format vertical','Icône téléphone'],['Remonter','Échap']].map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl><small>Ce jeu d’exploration ne simule pas les procédures de plongée réelles.</small>`)
 }
 function clear(){
   if(!ocean)return
@@ -241,6 +251,7 @@ function clear(){
 function controls(){
   function drag(el,move,release){
     el.onpointerdown=e=>{
+      ocean.stopSwim()
       el.setPointerCapture(e.pointerId)
       let x=e.clientX,y=e.clientY
       el.onpointermove=a=>{move(a,a.clientX-x,a.clientY-y);x=a.clientX;y=a.clientY}
@@ -248,7 +259,12 @@ function controls(){
       move(e,0,0)
     }
   }
-  drag($('#view'),(e,x,y)=>{if(ocean&&(x||y))ocean.turn(x,y)})
+  bindView($('#view'),renderer.domElement,ocean,()=>{
+    showDestination()
+    const target=$('#swim-target')
+    if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
+      target.animate([{scale:1.75,opacity:.65},{scale:1,opacity:1}],{duration:420,easing:'ease-out'})
+  })
   drag($('.stick'),e=>{
     let box=$('.stick').getBoundingClientRect(),x=e.clientX-box.x-box.width/2,y=e.clientY-box.y-box.height/2
     const l=Math.max(26,Math.hypot(x,y))
@@ -332,7 +348,7 @@ function action(a){
   if(a==='dive')dive()
   if(a==='photo')photo()
   if(a==='movie')movie()
-  if(a==='help'){clear();help()}
+  if(a==='help'){clear();ocean.stopSwim();showDestination();help()}
   if(a==='cinema'&&ocean){
     const hidden=$('.dive').classList.toggle('cinema')
     const eye=$('[data-a=cinema]')
@@ -360,7 +376,8 @@ function action(a){
 }
 document.addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(b&&!b.disabled&&screen!=='loading')action(b.dataset.a)})
 document.onfullscreenchange=()=>{if($('.fullscreen'))$('.fullscreen').innerHTML=ico(document.fullscreenElement?'Minimize':'Maximize',19)}
-window.onresize=()=>{resize();exposeSelection()};window.onblur=clear
+window.onresize=()=>{resize();exposeSelection()}
+window.onblur=()=>{clear();ocean?.stopSwim()}
 window.onpagehide=()=>{put('logs',logs);stop()}
 document.onkeydown=e=>{
   if(dialog.open||e.altKey||e.ctrlKey||e.metaKey)return
